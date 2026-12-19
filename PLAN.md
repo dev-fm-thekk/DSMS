@@ -1,6 +1,6 @@
 # Driving School Management SaaS (multi-tenant) · Build Plan
 
-> **Status:** DRAFT v0.3 (2026-12-19) · **Owners:** Dev A, Dev B · **Format:** 24-hour final round
+> **Status:** v0.4 (2026-12-19) · **Phase 0 (backend + DB) done** · **Owners:** Dev A, Dev B · **Format:** 24-hour final round
 > Source of truth for architecture, DB design, phases and work split. Change it by PR. Decisions marked **[DEFAULT]** are assumptions waiting on confirmation (see §15 Open Questions).
 >
 > **Confirmed decisions:** 24 h round · vertical slices, backend + DB first · phone OTP for learners/guardians · course prices GST-inclusive and editable by the school.
@@ -248,17 +248,17 @@ A bug in one layer must not leak data. All three exist from day one.
 |---|---|---|
 | 1. Request | Tenant slug in the path → looked up → caller's active membership checked → access token carries `tid` and must match the path. Middleware puts `tenantId`, `userId`, `roles` in the request context | Wrong school in URL, stolen link, token for school A used on school B |
 | 2. Application | All tenant data access goes through `withTenant(tenantId, tx => …)`. Repositories only receive that `tx`. Controllers and services never get a raw pool | A developer forgetting a `WHERE tenant_id = …` |
-| 3. Database | RLS policy on **every** tenant table (`tenant_id = app.current_tenant_id()`), `FORCE ROW LEVEL SECURITY`, runtime role without `BYPASSRLS`; **composite FKs** `(tenant_id, x_id)` so a row can never point at another school's row; unique constraints prefixed with `tenant_id` | Any bug in layers 1–2, a raw SQL query, a bad join, a forged id in a request body |
+| 3. Database | RLS policy on **every** tenant table (`tenant_id = app.current_tenant_id()`), a runtime role that is not superuser, not `BYPASSRLS` and not a table owner (the server **refuses to start** otherwise; see ADR 0002 for why `FORCE RLS` is not used); **composite FKs** `(tenant_id, x_id)` so a row can never point at another school's row; unique constraints prefixed with `tenant_id` | Any bug in layers 1–2, a raw SQL query, a bad join, a forged id in a request body |
 
 **`withTenant` in one paragraph.** It opens a transaction on the `app_runtime` connection and runs `SELECT set_config('app.tenant_id', $1, true)` (transaction-local, so it is safe with the session pooler and also with PgBouncer). If nothing is set, `app.current_tenant_id()` returns `NULL` and every policy matches **zero rows**, so the system fails closed.
 
-**Three database roles** (created in migration `0000`, passwords in env):
+**Three database roles** (created by `pnpm db:bootstrap` with an admin connection; passwords in env):
 
 | Role | Used by | RLS |
 |---|---|---|
 | `app_migrator` | CI/CD and `pnpm db:migrate` (owns objects) | Owner |
 | `app_runtime` | API and workers for all tenant work (`DATABASE_URL`) | **Enforced** |
-| `app_platform` | Only `modules/platform`, `provisionTenant()` and the job fan-out (`DATABASE_URL_PLATFORM`) | `BYPASSRLS` |
+| `app_platform` | Only `modules/auth` (identity), `modules/tenants` (provisioning), `modules/platform`, the tenant resolver in `core/tenancy` and the job fan-out (`DATABASE_URL_PLATFORM`) | `BYPASSRLS` (or inherits the owner where the host will not grant that attribute) |
 
 An ESLint boundary rule allows `withPlatform()` to be imported only from those places. Supabase's default `postgres` role bypasses RLS, so it is **never** used by the running app.
 
@@ -379,8 +379,8 @@ A separate area (`/platform` in the web app, `/api/v1/platform/*` in the API) fo
 | Validation / contracts | Zod (in `shared/`) | One schema used by FE forms and BE validation |
 | API docs | `@asteasolutions/zod-to-openapi` + Swagger UI at `/api/docs` | Generated from the same Zod schemas |
 | DB | PostgreSQL 17 (local: Supabase Postgres; prod: any managed Postgres) | Requested |
-| DB access | **Drizzle ORM** + `pg` (node-postgres) | Type-safe, SQL-close, supports generated columns and custom SQL migrations (exclusion constraints, triggers, views). Prisma can't model `tstzrange` or exclusion constraints well |
-| Migrations | `drizzle-kit` (generated) + custom SQL migrations | One migration system. **No Supabase migrations, auth, storage, edge functions or PostgREST** |
+| DB access | **Drizzle ORM** + `pg` (node-postgres), schema **introspected** from the migrated database (`pnpm db:pull` → `schema.generated.ts`); raw `sql` for identity/reporting queries | Type-safe and SQL-close. Prisma can't model `tstzrange`, exclusion constraints or RLS well |
+| Migrations | **Hand-reviewed SQL files** (`backend/src/db/migrations`) applied by a small forward-only runner (advisory lock, checksums) | One migration system; constraints, RLS and triggers visible in review (ADR 0001). **No Supabase migrations, auth, storage, edge functions or PostgREST** |
 | Jobs / scheduling | **pg-boss** | Queue and cron on Postgres; no Redis to run |
 | Auth | Own: JWT access token (15 min, carries `sub` + `tid` + roles) + rotating refresh token (httpOnly cookie, hashed in DB); argon2id; phone OTP for learners/guardians; global users + per-school memberships | Not tied to Supabase Auth |
 | Multi-tenancy | Shared schema + `tenant_id` + **Postgres RLS** (forced) + composite FKs; `withTenant()` sets `app.tenant_id` per transaction; three DB roles (`app_migrator`, `app_runtime`, `app_platform`) | Isolation enforced by the database, not only by code (§3A) |
@@ -455,7 +455,7 @@ shared/src/
 
 ```
 backend/
-├─ drizzle.config.ts            # schema glob: ./src/modules/**/*.schema.ts, schemaFilter: ['app']
+├─ drizzle.config.ts            # used only by `drizzle-kit pull` (introspection), schemaFilter: ['app']
 ├─ src/
 │  ├─ server.ts                 # boot, graceful shutdown
 │  ├─ app.ts                    # express app: middleware chain, routers, error handler
@@ -466,16 +466,20 @@ backend/
 │  │  │                         # rateLimit, idempotency, errorHandler, notFound
 │  │  ├─ errors/                # AppError, DB error mapper (23P01 → 409 SLOT_CONFLICT, 23505 → 409)
 │  │  ├─ context/               # AsyncLocalStorage request context (user, tenant, requestId)
-│  │  ├─ tenancy/               # tenant resolver middleware (/t/:slug), status + plan guards, requireFeature, limit checks
+│  │  ├─ tenancy/               # tenant directory (slug → school, membership roles; short cache). Middleware lives in middleware/auth.ts
+│  │  ├─ openapi/               # zod-to-openapi registry; each module registers its routes in <module>.openapi.ts
 │  │  ├─ logger.ts
 │  │  ├─ events/                # in-process domain events + transactional outbox writer
 │  │  └─ audit/                 # audit.log(tx, {...})
 │  ├─ db/
 │  │  ├─ client.ts              # pg pools + drizzle; withTenant(tenantId, tx => …), withUser(), withPlatform() (restricted import)
-│  │  ├─ schema.ts              # re-exports all module schemas
-│  │  ├─ types.ts               # tstzrange customType, money column helper
-│  │  ├─ migrations/            # drizzle-kit output + custom SQL (constraints, triggers, views)
-│  │  └─ seed/                  # seed.ts, fixtures/ (courses, fleet, instructors, skills, questions), demo-month.ts
+│  │  ├─ schema.generated.ts    # introspected Drizzle schema (generated by db:pull, never edited)
+│  │  ├─ sql.ts                 # rows()/one() helpers for raw SQL
+│  │  ├─ bootstrap.ts migrator.ts  # roles/extensions/schema setup; forward-only SQL runner
+│  │  ├─ migrations/            # 0001_enums … 0008_security (hand-reviewed SQL, source of truth)
+│  │  ├─ cli/                   # db:bootstrap, db:migrate, db:seed, db:reset, db:pull, db:local
+│  │  ├─ tools/                 # gen-schema-sql.ts (one-off generator of 0001–0003, 0005)
+│  │  └─ seed/                  # platform (plans, skills, questions), FirstGear + Roadstar, dev credentials
 │  ├─ integrations/             # adapters behind interfaces
 │  │  ├─ storage/  (local.ts, s3.ts)
 │  │  ├─ sms/      (console.ts, msg91.ts)
@@ -529,7 +533,6 @@ scheduling/
 ├─ repositories/                # Drizzle queries only; accept `tx`
 │  ├─ lessons.repo.ts
 │  └─ reservations.repo.ts
-├─ scheduling.schema.ts         # Drizzle tables/enums for this module
 ├─ scheduling.policies.ts       # pure rule functions (late cancel?, can learner move?)
 ├─ scheduling.events.ts         # event names + payload types
 └─ __tests__/                   # unit (policies) + integration (routes against test DB)
@@ -679,7 +682,7 @@ CREATE TYPE membership_status      AS ENUM ('invited','active','suspended','remo
 CREATE TYPE gender                 AS ENUM ('female','male','other','undisclosed');
 CREATE TYPE gender_preference      AS ENUM ('any','female','male');
 CREATE TYPE preferred_language     AS ENUM ('en','mr','hi');
-CREATE TYPE otp_purpose            AS ENUM ('login','verify_phone','verify_email','reset_password');
+CREATE TYPE otp_purpose            AS ENUM ('login','verify_phone','verify_email','reset_password','signup');  -- 'signup' added in Phase 0
 CREATE TYPE token_purpose          AS ENUM ('user_invite','agreement_signing','report_share');
 
 -- CRM
@@ -791,7 +794,7 @@ CREATE TYPE notification_type      AS ENUM (
   'lesson_report_published','instructor_daily_schedule','leave_request_submitted','leave_request_decided',
   'vehicle_breakdown_reported','vehicle_document_expiring','vehicle_service_due','traffic_fine_recorded',
   'll_expiring','dl_test_eligible','rto_test_reminder','rto_test_result',
-  'invoice_issued','payment_due','payment_overdue','payment_received','review_request','course_offer');
+  'invoice_issued','payment_due','payment_overdue','payment_received','review_request','course_offer','tenant_status_changed');  -- tenant_status_changed added in Phase 0
 
 -- Reports & audit
 CREATE TYPE report_type            AS ENUM ('owner_dashboard','revenue','dues','fleet_costs','pass_rates','enquiry_conversion','instructor_hours');
@@ -1935,7 +1938,7 @@ CREATE TABLE payroll_periods (
   status       payroll_period_status NOT NULL DEFAULT 'draft',
   finalized_at timestamptz, finalized_by uuid REFERENCES users(id),
   /* AUDIT */,
-  EXCLUDE USING gist (daterange(period_start, period_end, '[]') WITH &&)
+  EXCLUDE USING gist (tenant_id WITH =, daterange(period_start, period_end, '[]') WITH &&)
 );
 
 CREATE TABLE payroll_entries (
@@ -2123,7 +2126,7 @@ Other views (defined in the same custom migration):
 | `v_readiness` | LL readiness (last N mock tests) and DL readiness (core skills ≥ competent + instructor flag) |
 | `v_tenant_usage` | Per school: active vehicles, active instructors, active learners vs plan limits and overrides (limit enforcement + platform dashboard) |
 
-Materialised view `mv_daily_revenue` (by day × line type × course × payment method) is refreshed nightly by pg-boss and on demand from the dashboard.
+There is **no materialized view**: Postgres does not apply RLS to them, so they would leak across schools. `v_daily_revenue` and `v_daily_collections` are plain security-invoker views; if volume ever needs a rollup, use a table with RLS refreshed by a job.
 
 ### 6.6 Triggers and DB functions
 
@@ -2148,12 +2151,12 @@ Materialised view `mv_daily_revenue` (by day × line type × course × payment m
 
 ### 6.8 Migrations and seed
 
-- `drizzle-kit generate` for tables/enums; `drizzle-kit generate --custom` for exclusion constraints, generated range columns (if not expressible), triggers, views. Migrations are forward-only and reviewed in PRs.
+- SQL-first: migrations are plain `.sql` files in `backend/src/db/migrations`; forward-only, one transaction per file, checksummed (a merged file can never be edited). After a migration run `pnpm db:pull` to refresh `schema.generated.ts`. `0001–0003` and `0005` were generated once from this plan's DDL by `src/db/tools/gen-schema-sql.ts`; `0004`, `0006`, `0007`, `0008` are hand-written. Database roles, extensions and the `app` schema are created by `pnpm db:bootstrap` (admin connection), not by a migration.
 - Table order in §6.4 is grouped by domain, not by dependency. Circular references (`enquiries ↔ learners`, `enrollments ↔ lessons`, `traffic_fines ↔ invoice_lines`) are created without the FK first and added with `ALTER TABLE … ADD CONSTRAINT` at the end of the initial migration.
 - `pnpm db:migrate`, `pnpm db:seed` (reference data), `pnpm db:seed:demo` (a realistic demo month), `pnpm db:reset` (dev only, refuses if `NODE_ENV=production`).
 - **Platform seed:** 3 plans (`starter`, `growth`, `scale`), one platform admin, the shared skills library (~12 car, ~8 scooter skills) and the practice-question bank (about 100 questions: road signs with images, rules, safety).
 - **FirstGear reference tenant** (created through `provisionTenant()`, so the seed also tests onboarding): slug `firstgear`, plan `scale`, 12 dual-control cars (`Car 1`–`Car 12`), 6 scooters, 2 simulators, 10 instructors (at least 3 women) with qualifications, rates and morning/evening rosters, and one user per role for login.
-- **Demo seed:** a **second, small school** (`roadstar`, plan `starter`, 3 cars, 2 instructors, a dozen learners) used to prove isolation and the plan-limit message; and for FirstGear about 150 learners across stages, 2 months of lessons with reports, enquiries from all sources, invoices and part-payments, licence journeys (some near expiry, some test-ready), vehicle documents near expiry, a service due, incidents, a fine to trace.
+- **Demo seed:** a **second, small school** (`roadstar`, plan `starter`, 5 cars (the plan's vehicle cap), 2 instructors, a dozen learners) used to prove isolation and the plan-limit message; and for FirstGear about 150 learners across stages, 2 months of lessons with reports, enquiries from all sources, invoices and part-payments, licence journeys (some near expiry, some test-ready), vehicle documents near expiry, a service due, incidents, a fine to trace.
 
 ---
 
@@ -2230,7 +2233,6 @@ CREATE FUNCTION app.current_user_id() RETURNS uuid LANGUAGE sql STABLE AS
 
 -- ── RLS template (generated for every table that has tenant_id) ───────────────
 ALTER TABLE lessons ENABLE ROW LEVEL SECURITY;
-ALTER TABLE lessons FORCE  ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON lessons
   USING      (tenant_id = app.current_tenant_id())
   WITH CHECK (tenant_id = app.current_tenant_id());
@@ -2240,10 +2242,14 @@ CREATE POLICY library_read  ON skills FOR SELECT USING (tenant_id IS NULL OR ten
 CREATE POLICY library_write ON skills FOR ALL    USING (tenant_id = app.current_tenant_id())
                                                  WITH CHECK (tenant_id = app.current_tenant_id());
 
--- Memberships must be readable BEFORE a school is chosen ("which schools can I open?")
-CREATE POLICY own_memberships ON tenant_memberships FOR SELECT USING (user_id = app.current_user_id());
-CREATE POLICY own_roles       ON membership_roles   FOR SELECT USING (user_id = app.current_user_id());
--- (plus the standard tenant_isolation policy on both; withUser(userId, …) sets app.user_id)
+-- Global tables get their own rules (0008_security.sql): the runtime role may READ the people of the current
+-- school and the current school's own row, and nothing else.
+CREATE POLICY members_of_current_tenant ON users FOR SELECT TO app_runtime
+  USING (EXISTS (SELECT 1 FROM tenant_memberships m WHERE m.user_id = users.id
+                 AND m.tenant_id = app.current_tenant_id() AND m.status <> 'removed'));
+CREATE POLICY own_tenant ON tenants FOR SELECT TO app_runtime USING (id = app.current_tenant_id());
+-- auth_sessions, otp_challenges, platform_admins: no privileges for app_runtime at all.
+-- "Which schools can I open?" (before a school is chosen) is answered by modules/auth on app_platform.
 
 -- audit_logs: tenants see only their own rows; platform rows (tenant_id NULL) are visible to app_platform only
 CREATE POLICY tenant_isolation ON audit_logs USING (tenant_id = app.current_tenant_id())
@@ -2501,7 +2507,7 @@ pg-boss runs inside the backend process (separate worker process in prod). **Eve
 | `licensing.test-reminders` | daily 18:00 | RTO tests tomorrow → learner, instructor, assigned staff |
 | `billing.dues` | daily 10:00 | Installments due/overdue → learner/guardian payer; status updates |
 | `enquiries.follow-ups` | hourly | Follow-ups due → assigned staff |
-| `reports.refresh` | daily 02:00 | Refresh `mv_daily_revenue` |
+| `reports.refresh` | daily 02:00 | Refresh revenue rollup table (only if the plain views become slow) |
 | `maintenance.cleanup` | daily 03:00 | Expired OTPs, idempotency keys, revoked sessions |
 
 Breakdown alerts skip the cron path: the `vehicle.breakdown_reported` event goes straight to high-priority push + SMS.
@@ -2604,7 +2610,25 @@ H21 ─ H24 Phase 5  Hardening + demo           ── H23 code freeze, H23–H2
 | **Tenancy core:** `withTenant` / `withUser` / `withPlatform`, tenant-resolution middleware (`/t/:slug`, status checks, token `tid` match), `provisionTenant()` | `db:reset` / `db:seed` scripts; SQL smoke tests: overlapping reservation fails; query without tenant context returns 0 rows; cross-tenant FK insert fails |
 | Auth: phone OTP (console driver), staff email + password, refresh rotation, **memberships + `select-tenant`**, `me`, RBAC middleware + permission map | Integration-test harness: per-test tenant factory (two schools by default), factories for learners, instructors, vehicles, enrollments; the generic **isolation test** helper |
 
-**Gate G0 (H5):** clean DB → migrate → seed on Supabase; `app_runtime` cannot read any row without tenant context; the RLS/FK CI guard is green; OTP login → school list → `select-tenant` → `GET /t/firstgear/me` works; a second seeded school sees none of FirstGear's data.
+#### Phase 0 — status: DONE
+
+Built and verified (all by `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`; 38 DB tests, 23 API tests, 35 shared unit tests):
+
+| Area | Delivered |
+|---|---|
+| Workspace | pnpm monorepo (`shared`, `backend`), ESLint with tenancy guard rails, Prettier, Husky + lint-staged + commitlint, CI workflow, CODEOWNERS, PR template, README, 3 ADRs |
+| `shared` | All 85 enums, error catalogue, money + GST maths, tenant-timezone time helpers, settings registry, slug rules, plan defaults, permission matrix, common + auth Zod schemas |
+| Database | 74 tables, 8 SQL migrations: enums, tables, composite FKs, functions, RLS + generic triggers, business triggers (invoice immutability, DL test window, payment allocations, last owner, per-school codes), 15 views, security grants. Roles/extensions via `db:bootstrap`. Drizzle schema introspected (`schema.generated.ts`) |
+| Tenancy core | `withTenant` / `withPlatform`, tenant resolver (`/t/:slug`, token `tid`, live membership, suspension), runtime-role startup self-check, `provisionTenant()` |
+| Auth | Phone OTP, staff email + password, refresh-token rotation with reuse detection, memberships, `select-tenant`, `/me`, permission middleware |
+| API plumbing | env validation, error envelope + DB error mapping (23P01 → SLOT_CONFLICT …), request context, pino logs with `tenantId`, rate limits, helmet/CORS, health/ready, OpenAPI + Swagger UI |
+| Seeds | Platform (3 plans, 21 skills, 33 questions, platform admin); FirstGear (12 cars, 6 scooters, 2 simulators, 10 instructors with rosters and rates, owner/manager/staff, a learner and guardian); Roadstar (starter plan, 5 cars). `db:local` runs everything on an embedded Postgres |
+
+**Gate G0 result:** clean DB → bootstrap → migrate → seed works; `app_runtime` sees zero rows without tenant context; the schema guard test is green; OTP/staff login → school list → `select-tenant` → `GET /t/firstgear/me` works; Roadstar sees none of FirstGear's data.
+
+**Deviations from the plan above** (all recorded in the ADRs): SQL-first migrations with an introspected Drizzle schema instead of `drizzle-kit generate`; no `FORCE RLS` (startup self-check instead); no materialized views; `users` readable by schools only for their own members; TypeScript pinned to 6.0; question bank has 33 questions (grow to ~100 in Phase 1); `pg-boss` arrives in Phase 2. Still to do inside Phase 0's scope: nothing blocking. Carried to Phase 1: public signup endpoint (the provisioning function exists), plan-limit enforcement, platform admin API (Phase 2), SSE.
+
+**Gate G0 (H5), original criteria:** clean DB → migrate → seed on Supabase; `app_runtime` cannot read any row without tenant context; the RLS/FK CI guard is green; OTP login → school list → `select-tenant` → `GET /t/firstgear/me` works; a second seeded school sees none of FirstGear's data.
 
 ### Phase 1 — Backend modules, P0 · H5 to H10
 
@@ -2730,7 +2754,7 @@ Each has a **[DEFAULT]** we build with until answered.
 6. **Licence:** Licence board: learner with LL issued 20 days ago → DL booking before day 30 refused with the eligible date; LL expiring in 10 days flagged. Book DL test → test-day lesson auto-reserves the practised car; second installment due date set. Record fail → extras + new date; record pass for another learner → review request + Car Learner offer.
 7. **Car 7:** Instructor taps "Report breakdown" at 6:15 → manager gets push + SMS instantly → affected lessons moved to a free car → learners notified. Vehicle profile: insurance expiring next week (reminder), service due. Enter a red-light fine for 08:42 → traced to instructor and learner.
 8. **Owner:** Dashboard this month: revenue by stream and course, cash/card/UPI split, who owes what, cost per car and breakdowns, first-try pass rate, enquiry conversion. GST invoice PDF with government fee shown apart. Run payroll for the month. Share the dashboard by link; open it in a private window.
-9. **Isolation and plan limits:** Log in as FirstGear's owner: 150 learners. Switch school with the picker (one phone is a member of both) → Roadstar shows none of them. Paste a FirstGear learner URL into Roadstar → 404. In Roadstar (starter plan, 3-vehicle cap) add a fourth vehicle → "Plan limit reached". In the platform admin: suspend Roadstar → its users see "School suspended"; reactivate.
+9. **Isolation and plan limits:** Log in as FirstGear's owner: 150 learners. Switch school with the picker (one phone is a member of both) → Roadstar shows none of them. Paste a FirstGear learner URL into Roadstar → 404. In Roadstar (starter plan, 5-vehicle cap, 5 already) add a sixth vehicle → "Plan limit reached". In the platform admin: suspend Roadstar → its users see "School suspended"; reactivate.
 
 ---
 

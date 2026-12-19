@@ -1,0 +1,24 @@
+# Replace @dev-a / @dev-b with the two GitHub handles.
+# Dev A — People & Money            Dev B — Operations
+/shared/                                     @dev-a @dev-b
+/backend/src/db/                             @dev-a
+/backend/src/core/                           @dev-a
+/backend/src/modules/auth/                   @dev-a
+/backend/src/modules/tenants/                @dev-a
+/backend/src/modules/enquiries/              @dev-a
+/backend/src/modules/learners/               @dev-a
+/backend/src/modules/documents/              @dev-a
+/backend/src/modules/courses/                @dev-a
+/backend/src/modules/enrollments/            @dev-a
+/backend/src/modules/licensing/              @dev-a
+/backend/src/modules/billing/                @dev-a
+/backend/src/modules/payroll/                @dev-a
+/backend/src/modules/reports/                @dev-a
+/backend/src/modules/instructors/            @dev-b
+/backend/src/modules/fleet/                  @dev-b
+/backend/src/modules/scheduling/             @dev-b
+/backend/src/modules/progress/               @dev-b
+/backend/src/modules/assessments/            @dev-b
+/backend/src/modules/notifications/          @dev-b
+/backend/src/modules/platform/               @dev-b
+/backend/src/jobs/                           @dev-b

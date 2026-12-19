@@ -1,0 +1,14 @@
+packages:
+  - shared
+  - backend
+  - frontend # added in the frontend phase; pnpm ignores missing folders
+
+# pnpm 10 does not run dependency install scripts unless listed here.
+onlyBuiltDependencies:
+  - esbuild
+  - embedded-postgres
+  - '@embedded-postgres/windows-x64'
+  - '@embedded-postgres/linux-x64'
+  - '@embedded-postgres/linux-arm64'
+  - '@embedded-postgres/darwin-x64'
+  - '@embedded-postgres/darwin-arm64'

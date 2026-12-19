@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+PLAN.md
+backend/src/db/schema.generated.ts
+backend/src/db/migrations

@@ -1,0 +1,3 @@
+# Conventional Commits: feat(scope): message
+command -v pnpm >/dev/null 2>&1 || exit 0
+pnpm exec commitlint --edit "$1"
