@@ -381,7 +381,10 @@ export const cancelLeaveRow = (tx: Tx, id: string, actorId: string) =>
   one<LeaveRow>(
     tx,
     sql`UPDATE instructor_leaves
-        SET status = 'cancelled'::leave_status, updated_by = ${actorId}
+        SET status = 'cancelled'::leave_status,
+            decided_by = NULL,
+            decided_at = NULL,
+            updated_by = ${actorId}
         WHERE id = ${id}
         RETURNING id, instructor_id, leave_type, status, starts_at, ends_at, reason, requested_by, decided_by, decided_at, created_at, updated_at`,
   );

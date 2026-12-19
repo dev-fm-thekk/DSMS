@@ -183,13 +183,21 @@ describe('no double booking (exclusion constraints on resource_reservations)', (
 
 describe('numbering and codes are per school', () => {
   it('learner codes restart in each school', async () => {
+    const prevFirstgear = Number(
+      (
+        await c.query<{ last_value: number }>(
+          `SELECT COALESCE((SELECT last_value FROM document_sequences WHERE tenant_id = $1 AND series = 'L' AND financial_year = 'ALL'), 0) AS last_value`,
+          [ids.firstgear],
+        )
+      ).rows[0]!.last_value,
+    );
     const a = await newLearner(c, ids.firstgear, 'A');
     const b = await newLearner(c, ids.roadstar, 'B');
     const code = async (id: string) =>
       (await c.query<{ code: string }>(`SELECT code FROM learners WHERE id = $1`, [id])).rows[0]!
         .code;
     expect(await code(b)).toBe('L-000001'); // Roadstar's first learner
-    expect(await code(a)).toBe('L-000002'); // FirstGear already has the seeded learner
+    expect(await code(a)).toBe(`L-${String(prevFirstgear + 1).padStart(6, '0')}`); // FirstGear continues its own counter
   });
 
   it("invoice numbers use each school's prefix and their own counter, per financial year", async () => {

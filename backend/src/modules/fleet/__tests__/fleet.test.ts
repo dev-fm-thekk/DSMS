@@ -62,64 +62,75 @@ describe('fleet module', () => {
       })
       .expect(201);
     const vehicleId = created.body.id as string;
+    try {
+      // Cross-tenant cannot read it
+      await request(app)
+        .get(`${API}/t/roadstar/vehicles/${vehicleId}`)
+        .set(roadstarAuth)
+        .expect(404);
 
-    // Cross-tenant cannot read it
-    await request(app).get(`${API}/t/roadstar/vehicles/${vehicleId}`).set(roadstarAuth).expect(404);
+      // Document
+      await request(app)
+        .post(`${API}/t/firstgear/vehicles/${vehicleId}/documents`)
+        .set(ownerAuth)
+        .send({
+          documentType: 'insurance',
+          documentNumber: 'INS-1234',
+          issuedOn: '2026-01-01',
+          expiresOn: '2027-01-01',
+          costPaise: 1200000,
+        })
+        .expect(201);
 
-    // Document
-    await request(app)
-      .post(`${API}/t/firstgear/vehicles/${vehicleId}/documents`)
-      .set(ownerAuth)
-      .send({
-        documentType: 'insurance',
-        documentNumber: 'INS-1234',
-        issuedOn: '2026-01-01',
-        expiresOn: '2027-01-01',
-        costPaise: 1200000,
-      })
-      .expect(201);
+      // Service
+      const svc = await request(app)
+        .post(`${API}/t/firstgear/vehicles/${vehicleId}/services`)
+        .set(ownerAuth)
+        .send({
+          serviceType: 'periodic_service',
+          status: 'scheduled',
+          odometerKm: 12500,
+          costPaise: 350000,
+        })
+        .expect(201);
+      await request(app)
+        .patch(`${API}/t/firstgear/vehicles/${vehicleId}/services/${svc.body.id}`)
+        .set(ownerAuth)
+        .send({ status: 'completed', nextDueOn: '2027-06-01', nextDueOdometerKm: 22500 })
+        .expect(200);
 
-    // Service
-    const svc = await request(app)
-      .post(`${API}/t/firstgear/vehicles/${vehicleId}/services`)
-      .set(ownerAuth)
-      .send({
-        serviceType: 'periodic_service',
-        status: 'scheduled',
-        odometerKm: 12500,
-        costPaise: 350000,
-      })
-      .expect(201);
-    await request(app)
-      .patch(`${API}/t/firstgear/vehicles/${vehicleId}/services/${svc.body.id}`)
-      .set(ownerAuth)
-      .send({ status: 'completed', nextDueOn: '2027-06-01', nextDueOdometerKm: 22500 })
-      .expect(200);
+      // Fuel log by instructor bumps odometer
+      await request(app)
+        .post(`${API}/t/firstgear/vehicles/${vehicleId}/fuel-logs`)
+        .set(instructorAuth)
+        .send({
+          quantity: 20,
+          unit: 'litre',
+          costPaise: 210000,
+          odometerKm: 12650,
+          paymentMethod: 'cash',
+        })
+        .expect(201);
 
-    // Fuel log by instructor bumps odometer
-    await request(app)
-      .post(`${API}/t/firstgear/vehicles/${vehicleId}/fuel-logs`)
-      .set(instructorAuth)
-      .send({
-        quantity: 20,
-        unit: 'litre',
-        costPaise: 210000,
-        odometerKm: 12650,
-        paymentMethod: 'cash',
-      })
-      .expect(201);
+      const refreshed = await request(app)
+        .get(`${API}/t/firstgear/vehicles/${vehicleId}`)
+        .set(ownerAuth)
+        .expect(200);
+      expect(refreshed.body.odometerKm).toBe(12650);
 
-    const refreshed = await request(app)
-      .get(`${API}/t/firstgear/vehicles/${vehicleId}`)
-      .set(ownerAuth)
-      .expect(200);
-    expect(refreshed.body.odometerKm).toBe(12650);
-
-    // Delete (soft retire)
-    await request(app)
-      .delete(`${API}/t/firstgear/vehicles/${vehicleId}`)
-      .set(ownerAuth)
-      .expect(204);
+      // Delete (soft retire)
+      await request(app)
+        .delete(`${API}/t/firstgear/vehicles/${vehicleId}`)
+        .set(ownerAuth)
+        .expect(204);
+    } finally {
+      // Remove the test vehicle so DB-level tests (e.g. isolation.test.ts) still see the seeded 20 vehicles
+      const p = await connectAs('platform');
+      await p.query(`DELETE FROM fuel_logs WHERE vehicle_id = $1`, [vehicleId]);
+      await p.query(`DELETE FROM vehicle_service_records WHERE vehicle_id = $1`, [vehicleId]);
+      await p.query(`DELETE FROM vehicle_documents WHERE vehicle_id = $1`, [vehicleId]);
+      await p.query(`DELETE FROM vehicles WHERE id = $1`, [vehicleId]);
+    }
   });
 
   it('one-tap breakdown marks vehicle out_of_service, opens disruption, notifies contacts and resolves', async () => {
