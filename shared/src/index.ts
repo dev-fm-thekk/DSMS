@@ -24,3 +24,6 @@ export * from './schemas/learners';
 export * from './schemas/documents';
 export * from './schemas/enrollments';
 export * from './schemas/billing';
+export * from './schemas/licensing';
+export * from './schemas/reports';
+export * from './schemas/payroll';

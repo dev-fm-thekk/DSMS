@@ -34,6 +34,7 @@ async function invoiceForEnrollment(tx: Tx, actor: Actor, enrollmentId: string):
         unitPricePaise: b.listPricePaise,
         discountPaise: b.discountPaise,
         enrollmentId,
+        lessonId: null,
       },
     ],
   });

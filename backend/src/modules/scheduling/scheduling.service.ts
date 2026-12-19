@@ -32,6 +32,8 @@ import {
   saveIdempotencyKey,
 } from '@/core/http/idempotency';
 import { createNotification } from '@/modules/notifications';
+import { invoiceLesson } from '@/modules/billing';
+import { markTrialCompleted, markTrialScheduled } from '@/modules/enquiries';
 import {
   canLearnerMove,
   canTransitionLesson,
@@ -329,6 +331,30 @@ export async function getDaySchedule(tenantId: string, userId: string, date: str
   );
 }
 
+/**
+ * A trial lesson moves its enquiry along (trial booked, trial done). It never blocks the lesson: an enquiry that is
+ * already converted or lost simply stays as it is.
+ */
+async function advanceEnquiry(
+  tx: Tx,
+  who: { tenantId: string; userId: string; roles: readonly UserRole[] },
+  enquiryId: string,
+  step: 'scheduled' | 'completed',
+): Promise<void> {
+  const actor = {
+    tenantId: who.tenantId,
+    userId: who.userId,
+    roles: [...who.roles],
+    scope: 'any' as const,
+  };
+  try {
+    if (step === 'scheduled') await markTrialScheduled(tx, actor, enquiryId);
+    else await markTrialCompleted(tx, actor, enquiryId);
+  } catch (e) {
+    if (!(e instanceof AppError) || (e.code !== 'BUSINESS_RULE' && e.code !== 'NOT_FOUND')) throw e;
+  }
+}
+
 // ── Booking (PLAN.md §7.3) ───────────────────────────────────────────────────
 export async function bookLesson(
   tenantId: string,
@@ -430,7 +456,8 @@ export async function bookLesson(
 
           if (input.lessonType === 'refresher') {
             billingStatus = 'billable';
-            unitPricePaise = Number(enr.course_price_paise);
+            // the price agreed at enrollment (a later change to the course price does not touch it)
+            unitPricePaise = Number(enr.extra_lesson_price_paise ?? enr.course_price_paise);
           } else if (input.lessonType === 'practical' || input.lessonType === 'simulator') {
             const compType =
               input.lessonType === 'simulator' ? 'simulator_session' : 'practical_lesson';
@@ -489,6 +516,9 @@ export async function bookLesson(
           bookedBy: userId,
         });
         const lessonId = created!.id;
+        if (input.lessonType === 'trial' && input.enquiryId) {
+          await advanceEnquiry(tx, { tenantId, userId, roles }, input.enquiryId, 'scheduled');
+        }
 
         await repo.insertLessonReservations(tx, {
           tenantId,
@@ -932,6 +962,21 @@ export async function completeLesson(
         });
       }
       await repo.completeLessonRow(tx, id, endOdometerKm, userId);
+      // billing and enquiry updates are done by the system on the school's behalf, not limited to the instructor's own records
+      const actor = { tenantId, userId, roles: [] as UserRole[], scope: 'any' as const };
+      if (lesson.lesson_type === 'trial' && lesson.enquiry_id) {
+        await advanceEnquiry(tx, actor, lesson.enquiry_id, 'completed');
+      }
+      if (lesson.billing_status === 'billable' && lesson.unit_price_paise) {
+        await invoiceLesson(tx, actor, {
+          lessonId: id,
+          learnerId: lesson.learner_id,
+          enrollmentId: lesson.enrollment_id,
+          lessonType: lesson.lesson_type,
+          startsAt: String(lesson.starts_at),
+          unitPricePaise: Number(lesson.unit_price_paise),
+        });
+      }
       if (endOdometerKm !== undefined) {
         await repo.bumpVehicleOdometer(tx, lesson.vehicle_id, endOdometerKm);
       }

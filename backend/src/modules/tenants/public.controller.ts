@@ -18,6 +18,17 @@ export async function getSchool(req: Request, res: Response): Promise<void> {
   res.json(await signupService.publicSchool(String(req.params.slug ?? '')));
 }
 
+export async function getLogo(req: Request, res: Response): Promise<void> {
+  const url = await signupService.publicSchoolLogo(String(req.params.slug ?? ''));
+  if (!url) {
+    res.status(404).json({
+      error: { code: 'NOT_FOUND', message: 'This school has no logo.', requestId: req.requestId },
+    });
+    return;
+  }
+  res.set('Cache-Control', 'public, max-age=60').redirect(302, url);
+}
+
 export async function sendSignupCode(req: Request, res: Response): Promise<void> {
   const { phone } = req.valid.body as { phone: string };
   await signupService.sendSignupCode(phone, client(req));

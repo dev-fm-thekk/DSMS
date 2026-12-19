@@ -33,6 +33,8 @@ export const invoiceLineInputSchema = z
     /** defaults to the school's GST rate */
     gstRateBps: gstRateSchema.optional(),
     enrollmentId: z.uuid().nullable().default(null),
+    /** the lesson this line bills (a lesson can be billed once) */
+    lessonId: z.uuid().nullable().default(null),
   })
   .superRefine((l, ctx) => {
     const treatment = l.taxTreatment ?? defaultTaxTreatment(l.lineType);

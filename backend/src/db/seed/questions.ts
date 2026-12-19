@@ -1,4 +1,5 @@
 import type { ENUMS } from '@dsms/shared';
+import { MORE_QUESTIONS } from './questions-more';
 
 type Category = (typeof ENUMS.question_category)[number];
 
@@ -13,9 +14,9 @@ export interface QuestionSeed {
 
 /**
  * Platform practice-test bank (tenant_id NULL). Text-only for now; sign images are attached later via image_file_id.
- * TODO(Phase 1): grow to ~100 questions and have them reviewed against the current state RTO syllabus.
+ * About 100 questions in all (this file and questions-more.ts). Have them reviewed against your state's RTO syllabus before launch.
  */
-export const PLATFORM_QUESTIONS: QuestionSeed[] = [
+const BASE_QUESTIONS: QuestionSeed[] = [
   // ── Road signs ──
   {
     category: 'road_signs',
@@ -406,3 +407,33 @@ export const PLATFORM_QUESTIONS: QuestionSeed[] = [
     difficulty: 1,
   },
 ];
+
+/** Every platform question: the 33 originals and the rest. */
+export const PLATFORM_QUESTIONS: QuestionSeed[] = spreadAnswers([
+  ...BASE_QUESTIONS,
+  ...MORE_QUESTIONS,
+]);
+
+/** Options that read best in a fixed order (numbers, "shorter / the same / longer") are never shuffled. */
+function hasFixedOrder(options: string[]): boolean {
+  const lower = options.map((o) => o.trim().toLowerCase());
+  return (
+    options.every((o) => /^\d/.test(o.trim())) ||
+    (lower.includes('shorter') && lower.includes('longer'))
+  );
+}
+
+/**
+ * Spreads the right answer over the four places so a learner cannot guess by position: each question's correct option
+ * is swapped into place A, B, C, D in turn (same result every time). The wrong options keep their wording.
+ */
+function spreadAnswers(list: QuestionSeed[]): QuestionSeed[] {
+  return list.map((q, i) => {
+    if (hasFixedOrder(q.options)) return q;
+    const target = (i % 4) as 0 | 1 | 2 | 3;
+    if (q.correct === target) return q;
+    const options = [...q.options] as QuestionSeed['options'];
+    [options[q.correct], options[target]] = [options[target], options[q.correct]];
+    return { ...q, options, correct: target };
+  });
+}

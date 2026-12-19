@@ -13,6 +13,7 @@ import {
   type InvoiceLineInput,
   type UpdateInvoiceInput,
 } from '@dsms/shared';
+import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import type { Actor } from '@/core/http/tenant-tx';
 import { audit } from '@/core/audit/audit';
@@ -95,6 +96,7 @@ async function priceLines(
       igstPaise: r.igst,
       lineTotalPaise: r.lineTotal,
       enrollmentId: l.enrollmentId,
+      lessonId: l.lessonId,
       sortOrder: n,
     });
   }
@@ -321,6 +323,7 @@ export async function update(
         taxTreatment: l.taxTreatment,
         gstRateBps: l.taxTreatment === 'taxable' ? l.gstRateBps : undefined,
         enrollmentId: l.enrollmentId,
+        lessonId: l.lessonId,
       }));
     const priced = await priceLines(tx, t, inputs, placeOfSupply === school.stateCode);
     await repo.deleteLines(tx, t, id);
@@ -543,6 +546,55 @@ export async function createCreditNote(
 }
 
 // ── for other modules ───────────────────────────────────────────────────────
+/**
+ * Bill a lesson that is charged on its own (an extra lesson after the package, a refresher, a paid trial): one invoice,
+ * one line, and the lesson is marked as invoiced so it is never billed twice.
+ */
+export async function invoiceLesson(
+  tx: Tx,
+  actor: Actor,
+  v: {
+    lessonId: string;
+    learnerId: string;
+    enrollmentId: string | null;
+    lessonType: string;
+    startsAt: string;
+    unitPricePaise: number;
+  },
+): Promise<void> {
+  const lineType =
+    v.lessonType === 'trial'
+      ? 'trial_lesson'
+      : v.lessonType === 'refresher'
+        ? 'refresher_lesson'
+        : 'extra_lesson';
+  const label =
+    v.lessonType === 'trial'
+      ? 'Trial lesson'
+      : v.lessonType === 'refresher'
+        ? 'Refresher lesson'
+        : 'Extra lesson';
+  const when = new Date(v.startsAt).toISOString().slice(0, 10);
+  await createIssuedInvoice(tx, actor, {
+    learnerId: v.learnerId,
+    enrollmentId: v.enrollmentId,
+    lines: [
+      {
+        lineType,
+        description: `${label} on ${when}`,
+        quantity: 1,
+        unitPricePaise: v.unitPricePaise,
+        discountPaise: 0,
+        enrollmentId: v.enrollmentId,
+        lessonId: v.lessonId,
+      },
+    ],
+  });
+  await tx.execute(
+    sql`update lessons set billing_status = 'invoiced' where tenant_id = ${actor.tenantId}::uuid and id = ${v.lessonId}::uuid`,
+  );
+}
+
 /**
  * Raise (and issue) an invoice from a list of lines: extra lessons, licence services with government fees, fines.
  * GST, numbering and rounding are done here, so every module bills the same way.

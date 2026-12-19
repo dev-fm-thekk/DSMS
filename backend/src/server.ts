@@ -2,6 +2,7 @@ import { env } from '@/config/env';
 import { logger } from '@/core/logger';
 import { assertRuntimeRoleIsSafe, closeDb } from '@/db/client';
 import { createApp } from './app';
+import { startJobScheduler } from './jobs/scheduler';
 
 async function main(): Promise<void> {
   const log = logger();
@@ -11,8 +12,11 @@ async function main(): Promise<void> {
     log.info({ port: env().PORT, env: env().NODE_ENV }, 'api listening'),
   );
 
+  const stopJobs = env().JOBS_ENABLED ? startJobScheduler() : () => {};
+
   const shutdown = (signal: string) => {
     log.info({ signal }, 'shutting down');
+    stopJobs();
     server.close(async () => {
       await closeDb();
       process.exit(0);

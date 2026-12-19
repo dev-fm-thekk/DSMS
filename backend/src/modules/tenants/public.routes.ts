@@ -16,6 +16,11 @@ publicRouter.get(
   controller.getSchool,
 );
 publicRouter.get(
+  '/schools/:slug/logo',
+  limit({ windowMs: quarterHour, max: 300 }),
+  controller.getLogo,
+);
+publicRouter.get(
   '/slug-available',
   limit({ windowMs: quarterHour, max: 120 }),
   validate({ query: slugAvailabilityQuerySchema }),

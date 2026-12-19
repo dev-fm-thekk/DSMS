@@ -1,10 +1,11 @@
 import { env } from '@/config/env';
 import { DEV_PASSWORD, DEV_USERS } from './dev-credentials';
 import { seedPlatformAdmin, seedPlatformReference } from './platform';
+import { seedDemoStory } from './demo-story';
 import { seedDemoTenants } from './tenants';
 
 export interface SeedOptions {
-  /** story-driven month of demo data (Phase 2) */
+  /** a story-driven month of demo data: enquiries, learners, payments, licences */
   demo?: boolean;
   log?: (m: string) => void;
 }
@@ -35,6 +36,5 @@ export async function seedAll(opts: SeedOptions = {}): Promise<void> {
   log('dev platform admin');
   const ids = await seedDemoTenants();
   log(`demo schools: firstgear=${ids.firstgear} roadstar=${ids.roadstar}`);
-  if (opts.demo)
-    log('demo month seed arrives in Phase 2 (db:seed:demo currently seeds the same as db:seed)');
+  if (opts.demo) await seedDemoStory(log);
 }

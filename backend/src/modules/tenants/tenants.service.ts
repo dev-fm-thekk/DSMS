@@ -6,13 +6,21 @@ import {
   type Usage,
 } from '@dsms/shared';
 import type { Tx } from '@/db/client';
+import { env } from '@/config/env';
 import type { Actor } from '@/core/http/tenant-tx';
+import { getContext } from '@/core/context/request-context';
+import { sniffMimeType } from '@/core/security/file-sniff';
+import { createDownloadLink, removeFile, storeUpload } from '@/modules/files';
 import type { TenantInfo } from '@/core/context/request-context';
 import { audit, diff } from '@/core/audit/audit';
 import { AppError, businessRule } from '@/core/errors/app-error';
 import * as repo from './tenants.repository';
 
 type ProfileRow = NonNullable<Awaited<ReturnType<typeof repo.findProfile>>>;
+
+/** Where a school's logo can be opened without signing in (it redirects to a short-lived link). */
+export const logoUrlFor = (slug: string, hasLogo: boolean): string | null =>
+  hasLogo ? `${env().PUBLIC_API_URL}/api/v1/public/schools/${slug}/logo` : null;
 
 function toProfile(row: ProfileRow, prefixEditable: boolean): TenantProfile {
   return {
@@ -28,7 +36,7 @@ function toProfile(row: ProfileRow, prefixEditable: boolean): TenantProfile {
     timezone: row.timezone,
     brandColour: row.brandColour,
     invoicePrefix: row.invoicePrefix,
-    logoFileId: row.logoFileId,
+    logoUrl: logoUrlFor(getContext()?.tenant?.slug ?? '', !!row.logoFileId),
     invoicePrefixEditable: prefixEditable,
   };
 }
@@ -94,6 +102,68 @@ export async function updateProfile(
     changes,
   });
   return toProfile(updated!, !issued);
+}
+
+export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+/** Replace the school's logo with an uploaded picture (JPEG, PNG or WebP, up to 2 MB). The old one is removed. */
+export async function setLogo(
+  tx: Tx,
+  actor: Actor,
+  bytes: Buffer,
+  declaredType: string | undefined,
+): Promise<TenantProfile> {
+  // decided from the bytes, not the name or the header: a PDF or anything else is refused before it is stored
+  const real = sniffMimeType(bytes);
+  if (!real || real === 'application/pdf') {
+    throw new AppError('UNSUPPORTED_FILE_TYPE', {
+      message: 'The logo must be a JPEG, PNG or WebP picture.',
+    });
+  }
+  const current = await repo.findProfile(tx, actor.tenantId);
+  if (!current) throw new AppError('NOT_FOUND');
+  const file = await storeUpload(tx, actor, {
+    bytes,
+    declaredType,
+    fileName: 'logo',
+    folder: 'branding',
+  });
+  const updated = await repo.updateProfile(tx, actor.tenantId, actor.userId, {
+    logoFileId: file.id,
+  });
+  if (current.logoFileId) await removeFile(tx, actor, current.logoFileId);
+  await audit(tx, {
+    action: 'update',
+    entityType: 'tenant_profile',
+    entityId: actor.tenantId,
+    changes: { logo: ['changed'] },
+  });
+  return toProfile(updated!, !(await repo.hasIssuedInvoices(tx, actor.tenantId)));
+}
+
+export async function removeLogo(tx: Tx, actor: Actor): Promise<TenantProfile> {
+  const current = await repo.findProfile(tx, actor.tenantId);
+  if (!current) throw new AppError('NOT_FOUND');
+  if (!current.logoFileId)
+    return toProfile(current, !(await repo.hasIssuedInvoices(tx, actor.tenantId)));
+  const updated = await repo.updateProfile(tx, actor.tenantId, actor.userId, { logoFileId: null });
+  await removeFile(tx, actor, current.logoFileId);
+  await audit(tx, {
+    action: 'update',
+    entityType: 'tenant_profile',
+    entityId: actor.tenantId,
+    changes: { logo: ['removed'] },
+  });
+  return toProfile(updated!, !(await repo.hasIssuedInvoices(tx, actor.tenantId)));
+}
+
+/** A fresh short-lived address for the school's logo, for the public page. Null when there is none. */
+export async function logoLink(tx: Tx, tenantId: string): Promise<string | null> {
+  const p = await repo.findProfile(tx, tenantId);
+  if (!p?.logoFileId) return null;
+  return (
+    await createDownloadLink(tx, { tenantId, userId: '', roles: [], scope: 'any' }, p.logoFileId)
+  ).url;
 }
 
 export async function getUsage(tx: Tx, actor: Actor, tenant: TenantInfo): Promise<Usage> {

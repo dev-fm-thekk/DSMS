@@ -21,6 +21,7 @@ import { withTenant } from '@/db/client';
 import { lookupTenantBySlug } from '@/core/tenancy/tenant-directory';
 import { listPublicCourses } from '@/modules/courses';
 import * as tenantsRepo from './tenants.repository';
+import { logoLink, logoUrlFor } from './tenants.service';
 import * as repo from './public.repository';
 import { provisionTenant } from './provision';
 
@@ -60,6 +61,7 @@ export async function publicSchool(slug: string): Promise<PublicSchool> {
       slug: tenant.slug,
       name: profile?.displayName ?? tenant.name,
       brandColour: profile?.brandColour ?? null,
+      logoUrl: logoUrlFor(tenant.slug, !!profile?.logoFileId),
       city: profile?.city ?? null,
       phone: profile?.phone ?? null,
       courses: courses.map((c) => ({
@@ -74,6 +76,13 @@ export async function publicSchool(slug: string): Promise<PublicSchool> {
       })),
     };
   });
+}
+
+/** The address to send a browser to for a school's logo (a fresh short-lived link), or null when it has none. */
+export async function publicSchoolLogo(slug: string): Promise<string | null> {
+  const tenant = await lookupTenantBySlug(slug.toLowerCase());
+  if (!tenant || !isTenantUsable(tenant.status)) return null;
+  return withTenant(tenant.id, (tx) => logoLink(tx, tenant.id));
 }
 
 export const sendSignupCode = (phone: string, client: ClientInfo) =>

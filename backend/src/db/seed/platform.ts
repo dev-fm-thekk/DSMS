@@ -28,25 +28,25 @@ export async function seedPlatformReference(): Promise<void> {
           is_core_for_test = EXCLUDED.is_core_for_test, description = EXCLUDED.description`);
     }
 
-    // Questions have no natural key: seed only when the platform bank is empty.
-    const existing = await one<{ n: number }>(
-      tx,
-      sql`SELECT count(*)::int AS n FROM questions WHERE tenant_id IS NULL`,
-    );
-    if (!existing || existing.n === 0) {
-      for (const q of PLATFORM_QUESTIONS) {
-        const row = await one<{ id: string }>(
-          tx,
-          sql`INSERT INTO questions (tenant_id, category, language, question_text, explanation, difficulty)
-              VALUES (NULL, ${q.category}::question_category, 'en', ${q.text}, ${q.explanation}, ${q.difficulty}) RETURNING id`,
-        );
-        let i = 0;
-        for (const option of q.options) {
-          await tx.execute(sql`
-            INSERT INTO question_options (tenant_id, question_id, option_text, is_correct, sort_order)
-            VALUES (NULL, ${row!.id}, ${option}, ${i === q.correct}, ${i})`);
-          i++;
-        }
+    // Questions have no natural key: a platform question is added when none with the same text exists, so growing the
+    // bank reaches databases that were seeded earlier, and running the seed twice adds nothing.
+    for (const q of PLATFORM_QUESTIONS) {
+      const present = await one<{ id: string }>(
+        tx,
+        sql`SELECT id FROM questions WHERE tenant_id IS NULL AND language = 'en' AND question_text = ${q.text} LIMIT 1`,
+      );
+      if (present) continue;
+      const row = await one<{ id: string }>(
+        tx,
+        sql`INSERT INTO questions (tenant_id, category, language, question_text, explanation, difficulty)
+            VALUES (NULL, ${q.category}::question_category, 'en', ${q.text}, ${q.explanation}, ${q.difficulty}) RETURNING id`,
+      );
+      let i = 0;
+      for (const option of q.options) {
+        await tx.execute(sql`
+          INSERT INTO question_options (tenant_id, question_id, option_text, is_correct, sort_order)
+          VALUES (NULL, ${row!.id}, ${option}, ${i === q.correct}, ${i})`);
+        i++;
       }
     }
   });

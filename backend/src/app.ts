@@ -74,6 +74,9 @@ import {
   registerBillingTimeline,
 } from '@/modules/billing';
 import { filesRouter } from '@/modules/files';
+import { licensingRouter, registerLicensingOpenApi } from '@/modules/licensing';
+import { payrollRouter, registerPayrollOpenApi } from '@/modules/payroll';
+import { registerReportsOpenApi, reportsRouter, sharedReportsRouter } from '@/modules/reports';
 import { learnersRouter, myLearnersRouter, registerLearnersOpenApi } from '@/modules/learners';
 
 let docsRegistered = false;
@@ -109,6 +112,9 @@ function tenantRouter(): Router {
   r.use('/learners', learnersRouter);
   r.use('/documents', documentsRouter);
   r.use('/enrollments', enrollmentsRouter);
+  r.use('/licensing', licensingRouter);
+  r.use('/payroll', payrollRouter);
+  r.use(reportsRouter); // /dashboard, /reports/*
   r.use(billingRouter); // /invoices, /payments, /credit-notes, /billing
   r.use('/me/learners', myLearnersRouter);
   return r;
@@ -155,6 +161,9 @@ export function createApp(): Express {
       registerDocumentsOpenApi();
       registerEnrollmentsOpenApi();
       registerBillingOpenApi();
+      registerLicensingOpenApi();
+      registerPayrollOpenApi();
+      registerReportsOpenApi();
       docsRegistered = true; // createApp() may run more than once (tests); register routes once
     }
     const spec = buildOpenApiDocument();
@@ -185,6 +194,7 @@ export function createApp(): Express {
   const v1 = Router();
   v1.use('/auth', authRouter);
   v1.use('/platform', platformRouter);
+  v1.use('/public/schools/:slug/reports', sharedReportsRouter); // an accountant's shared report: no sign-in
   v1.use('/public/schools/:slug/agreements', signingLinkRouter); // a learner's signing link: no sign-in
   v1.use('/public', publicRouter);
   v1.use('/public', publicEnquiriesRouter);

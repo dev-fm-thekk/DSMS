@@ -446,7 +446,9 @@ describe('downloading (short-lived links)', () => {
     }>(`SELECT tenant_id, object_key, checksum_sha256, provider FROM files`);
     expect(rows.length).toBeGreaterThan(1);
     for (const r of rows) {
-      expect(r.object_key).toMatch(new RegExp(`^tenants/${r.tenant_id}/(documents|agreements)/`));
+      expect(r.object_key).toMatch(
+        new RegExp(`^tenants/${r.tenant_id}/(documents|agreements|branding)/`),
+      );
       expect(r.checksum_sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(r.provider).toBe('local');
     }

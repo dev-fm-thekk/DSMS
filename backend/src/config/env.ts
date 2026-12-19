@@ -63,6 +63,8 @@ const schema = z
     TRUST_PROXY: bool.default(false),
     /** Turn off HTTP rate limiting (tests only). */
     RATE_LIMIT_ENABLED: bool.default(true),
+    /** run the background jobs (reminders, expiry alerts, dues) on a timer inside this process */
+    JOBS_ENABLED: bool.default(true),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER === 's3') {

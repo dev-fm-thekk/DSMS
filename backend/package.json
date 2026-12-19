@@ -17,7 +17,8 @@
     "db:reset": "tsx --env-file-if-exists=.env src/db/cli/reset.ts",
     "db:pull": "tsx --env-file-if-exists=.env src/db/cli/pull-schema.ts",
     "db:local": "tsx --env-file-if-exists=.env src/db/cli/local-db.ts",
-    "db:generate-sql": "tsx src/db/tools/gen-schema-sql.ts"
+    "db:generate-sql": "tsx src/db/tools/gen-schema-sql.ts",
+    "openapi:snapshot": "tsx src/tools/openapi-snapshot.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.3.0",

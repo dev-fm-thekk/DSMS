@@ -13,6 +13,8 @@ import {
   putClassAttendanceSchema,
   startLessonSchema,
   waiveLessonSchema,
+  updateLessonSchema,
+  updateClassSessionSchema,
 } from '@dsms/shared';
 import { errors, ok, registry } from '@/core/openapi/registry';
 
@@ -178,5 +180,33 @@ export function registerSchedulingOpenApi(): void {
     security: bearer,
     request: { params: idParams, ...body(applyDisruptionSchema) },
     responses: { 200: ok('Resolutions applied', z.any()) },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/v1/t/{tenantSlug}/lessons/{id}',
+    tags: ['Scheduling'],
+    summary: "Change a lesson's pick-up, instructor or vehicle (to move its time use /move)",
+    security: bearer,
+    request: { params: idParams, ...body(updateLessonSchema) },
+    responses: { 200: ok('Updated lesson', z.any()), 404: errors[404], 409: errors[409] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/t/{tenantSlug}/class-sessions/{id}',
+    tags: ['Scheduling'],
+    summary: 'One group class with its attendance',
+    security: bearer,
+    request: { params: idParams },
+    responses: { 200: ok('Class session', z.any()), 404: errors[404] },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/v1/t/{tenantSlug}/class-sessions/{id}',
+    tags: ['Scheduling'],
+    summary: 'Change a group class: title, time, capacity, location, cancel',
+    security: bearer,
+    request: { params: idParams, ...body(updateClassSessionSchema) },
+    responses: { 200: ok('Updated class session', z.any()), 404: errors[404] },
   });
 }

@@ -116,4 +116,37 @@ export function registerTenantsOpenApi(): void {
     request: { params: tenantSlug },
     responses: { 200: ok('Checklist', setupChecklistSchema), 403: errors[403], 404: errors[404] },
   });
+  registry.registerPath({
+    ...school,
+    method: 'post',
+    path: '/api/v1/t/{tenantSlug}/tenant-profile/logo',
+    summary:
+      'Set the school logo: send the picture itself as the request body (Content-Type image/jpeg, image/png or image/webp, up to 2 MB). Replaces the old one',
+    request: {
+      params: tenantSlug,
+      body: { content: { 'image/png': { schema: z.string().meta({ format: 'binary' }) } } },
+    },
+    responses: {
+      200: ok('Profile with the new logo address', tenantProfileSchema),
+      413: { description: 'The picture is over 2 MB' },
+      415: { description: 'Not a JPEG, PNG or WebP picture' },
+    },
+  });
+  registry.registerPath({
+    ...school,
+    method: 'delete',
+    path: '/api/v1/t/{tenantSlug}/tenant-profile/logo',
+    summary: 'Remove the school logo',
+    request: { params: tenantSlug },
+    responses: { 200: ok('Profile without a logo', tenantProfileSchema) },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/public/schools/{slug}/logo',
+    tags: ['Signup'],
+    summary:
+      'The school logo: redirects to a short-lived picture link (404 when the school has none)',
+    request: { params: z.object({ slug: z.string() }) },
+    responses: { 302: { description: 'Redirect to the picture' }, 404: errors[404] },
+  });
 }

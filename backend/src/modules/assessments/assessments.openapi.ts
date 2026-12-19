@@ -6,6 +6,7 @@ import {
   saveAttemptAnswerSchema,
   startPracticeAttemptSchema,
   updateQuestionSchema,
+  listAttemptsQuerySchema,
 } from '@dsms/shared';
 import { errors, ok, registry } from '@/core/openapi/registry';
 
@@ -98,5 +99,33 @@ export function registerAssessmentsOpenApi(): void {
     security: bearer,
     request: { params: idParams },
     responses: { 200: ok('Readiness', z.any()), 404: errors[404] },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/t/{tenantSlug}/questions/{id}',
+    tags: ['Assessments'],
+    summary: 'One question (answers are hidden from learners)',
+    security: bearer,
+    request: { params: idParams },
+    responses: { 200: ok('Question', z.any()), 404: errors[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/t/{tenantSlug}/practice-attempts',
+    tags: ['Assessments'],
+    summary: 'Practice and mock test attempts (a learner sees their own)',
+    security: bearer,
+    request: { params: tenantParams, query: listAttemptsQuerySchema },
+    responses: { 200: ok('Attempts', z.any()) },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/t/{tenantSlug}/practice-attempts/{id}',
+    tags: ['Assessments'],
+    summary: 'One attempt with its answers and score',
+    security: bearer,
+    request: { params: idParams },
+    responses: { 200: ok('Attempt', z.any()), 404: errors[404] },
   });
 }

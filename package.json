@@ -21,7 +21,8 @@
     "db:reset": "pnpm -F @dsms/backend db:reset",
     "db:pull": "pnpm -F @dsms/backend db:pull",
     "prepare": "husky || true",
-    "db:local": "pnpm -F @dsms/backend db:local"
+    "db:local": "pnpm -F @dsms/backend db:local",
+    "openapi:snapshot": "pnpm -F @dsms/backend openapi:snapshot"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

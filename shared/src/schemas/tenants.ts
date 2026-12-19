@@ -109,7 +109,8 @@ export const tenantProfileSchema = z.object({
   timezone: z.string(),
   brandColour: z.string().nullable(),
   invoicePrefix: z.string(),
-  logoFileId: z.uuid().nullable(),
+  /** the logo's address (opens without signing in); null when the school has none */
+  logoUrl: z.string().nullable(),
   /** false once an invoice has been issued: the prefix is then part of legal numbering */
   invoicePrefixEditable: z.boolean(),
 });
@@ -133,7 +134,7 @@ export const updateTenantProfileSchema = z
       .trim()
       .toUpperCase()
       .regex(INVOICE_PREFIX_REGEX, 'Use 2–8 letters or digits.'),
-    logoFileId: z.uuid().nullable(),
+    // the logo is not set here: upload it with POST /tenant-profile/logo
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update.');
@@ -179,6 +180,7 @@ export const publicSchoolSchema = z.object({
   slug: z.string(),
   name: z.string(),
   brandColour: z.string().nullable(),
+  logoUrl: z.string().nullable(),
   city: z.string().nullable(),
   phone: z.string().nullable(),
   courses: z.array(

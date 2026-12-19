@@ -13,6 +13,7 @@ import {
   updateFineSchema,
   updateIncidentSchema,
   updateVehicleSchema,
+  updateVehicleServiceSchema,
 } from '@dsms/shared';
 import { errors, ok, registry } from '@/core/openapi/registry';
 
@@ -165,5 +166,53 @@ export function registerFleetOpenApi(): void {
     security: bearer,
     request: { params: idParams },
     responses: { 200: ok('Trace result', z.any()) },
+  });
+
+  const vehicleSub = (suffix: string, summary: string) =>
+    registry.registerPath({
+      method: 'get',
+      path: `/api/v1/t/{tenantSlug}/vehicles/{id}/${suffix}`,
+      tags: ['Fleet'],
+      summary,
+      security: bearer,
+      request: { params: idParams },
+      responses: { 200: ok('List', z.any()), 404: errors[404] },
+    });
+  vehicleSub(
+    'documents',
+    'Papers on file for this vehicle (insurance, PUC, fitness...) with expiry',
+  );
+  vehicleSub('services', 'Service history and what is due');
+  vehicleSub('fuel-logs', 'Fuel fills with cost');
+  vehicleSub('usage-logs', 'Who drove the vehicle and when (lessons, test trips, service trips)');
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/v1/t/{tenantSlug}/vehicles/{id}/services/{serviceId}',
+    tags: ['Fleet'],
+    summary: 'Update a service record: start, complete with cost, reschedule',
+    security: bearer,
+    request: {
+      params: idParams.extend({ serviceId: idSchema }),
+      ...body(updateVehicleServiceSchema),
+    },
+    responses: { 200: ok('Updated service', z.any()), 404: errors[404], 422: errors[422] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/t/{tenantSlug}/incidents/{id}',
+    tags: ['Fleet'],
+    summary: 'One incident (breakdown, accident...) with its disruption and affected lessons',
+    security: bearer,
+    request: { params: idParams },
+    responses: { 200: ok('Incident', z.any()), 404: errors[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/t/{tenantSlug}/fines/{id}',
+    tags: ['Fleet'],
+    summary: 'One traffic fine',
+    security: bearer,
+    request: { params: idParams },
+    responses: { 200: ok('Fine', z.any()), 404: errors[404] },
   });
 }
