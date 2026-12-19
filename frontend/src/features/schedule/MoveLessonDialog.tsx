@@ -29,7 +29,10 @@ export function MoveLessonDialog({
   onClose: () => void;
 }) {
   const { timezone } = useTenant();
-  const [day, setDay] = useState(businessDate(new Date(lesson.startsAt), timezone));
+  const today = businessDate(new Date(), timezone);
+  const lessonDay = businessDate(new Date(lesson.startsAt), timezone);
+  const [day, setDay] = useState(lessonDay < today ? today : lessonDay);
+  const past = !!day && day < today;
   const [keep, setKeep] = useState(!!lesson.instructorId);
   const [slot, setSlot] = useState<Slot | null>(null);
   const minutes = Math.round((Date.parse(lesson.endsAt) - Date.parse(lesson.startsAt)) / 60_000);
@@ -46,6 +49,7 @@ export function MoveLessonDialog({
       selfService: selfService || undefined,
       ...(keep ? { instructorId: lesson.instructorId, vehicleId: lesson.vehicleId } : {}),
     },
+    { enabled: !past },
   );
   const move = useSchoolAction({
     success: 'Lesson moved',
@@ -62,6 +66,7 @@ export function MoveLessonDialog({
           <TextField
             label="New day"
             type="date"
+            min={today}
             value={day}
             onChange={(v) => {
               setDay(v);
@@ -82,33 +87,40 @@ export function MoveLessonDialog({
             </label>
           )}
         </div>
-        <div>
-          <p className="mb-1 text-sm font-medium">Free times</p>
-          <Async query={avail}>
-            {(a) =>
-              a.slots.length === 0 ? (
-                <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-                  Nothing free on this day. Try another day.
-                </p>
-              ) : (
-                <ul className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
-                  {a.slots.map((s) => (
-                    <li key={s.start}>
-                      <button
-                        type="button"
-                        aria-pressed={slot?.start === s.start}
-                        onClick={() => setSlot(s)}
-                        className={`min-h-11 w-full rounded-lg border px-2 text-sm ${slot?.start === s.start ? 'border-brand bg-brand/10 font-medium' : 'border-slate-300 hover:bg-slate-50'}`}
-                      >
-                        {formatTime(s.start, timezone)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )
-            }
-          </Async>
-        </div>
+        {past && (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            That day has already passed. Pick today or a later day.
+          </p>
+        )}
+        {!past && (
+          <div>
+            <p className="mb-1 text-sm font-medium">Free times</p>
+            <Async query={avail}>
+              {(a) =>
+                a.slots.length === 0 ? (
+                  <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                    Nothing free on this day. Try another day.
+                  </p>
+                ) : (
+                  <ul className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+                    {a.slots.map((s) => (
+                      <li key={s.start}>
+                        <button
+                          type="button"
+                          aria-pressed={slot?.start === s.start}
+                          onClick={() => setSlot(s)}
+                          className={`min-h-11 w-full rounded-lg border px-2 text-sm ${slot?.start === s.start ? 'border-brand bg-brand/10 font-medium' : 'border-slate-300 hover:bg-slate-50'}`}
+                        >
+                          {formatTime(s.start, timezone)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </Async>
+          </div>
+        )}
         {slot && (
           <p className="rounded-lg bg-slate-50 p-3 text-sm">
             <strong>

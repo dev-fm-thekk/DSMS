@@ -38,6 +38,7 @@ import { markTrialCompleted, markTrialScheduled } from '@/modules/enquiries';
 import {
   canLearnerMove,
   canMarkNoShowNow,
+  isInThePast,
   lessonWhen,
   canStartLessonNow,
   canTransitionLesson,
@@ -162,9 +163,10 @@ async function computeAvailabilityInTx(tx: Tx, params: AvailabilityParams) {
     stepMinutes,
   });
 
+  // nobody can book a time that has gone; learners also need the school's minimum notice
   const minNoticeCutoff = params.selfService
-    ? new Date(Date.now() + minNoticeMinutes * 60_000)
-    : null;
+    ? new Date(now().getTime() + minNoticeMinutes * 60_000)
+    : now();
   const { start: dayStart, end: dayEnd } = dayRange(params.date, tz);
   const weekday = zonedParts(new Date(dayStart.getTime() + 12 * 3_600_000), tz).isoWeekday;
 
@@ -412,6 +414,12 @@ export async function bookLesson(
         const pickupBuffer = await getSetting(tx, 'booking.pickup_buffer_minutes');
         const maxAdvanceDays = await getSetting(tx, 'booking.max_advance_days');
         const trialPricePaise = await getSetting(tx, 'billing.trial_lesson_price_paise');
+
+        if (isInThePast(new Date(input.startsAt), now())) {
+          throw new AppError('BUSINESS_RULE', {
+            message: 'That time has already passed. Pick a time from now on.',
+          });
+        }
 
         const isSelfService = scope === 'own' || scope === 'linked';
         if (isSelfService) {
@@ -791,6 +799,11 @@ export async function moveLesson(
       const newVehId = input.vehicleId ?? lesson.vehicle_id;
       const newStart = new Date(input.startsAt);
       const newEnd = new Date(input.endsAt);
+      if (isInThePast(newStart, now())) {
+        throw new AppError('BUSINESS_RULE', {
+          message: 'That time has already passed. Pick a time from now on.',
+        });
+      }
       const paddedStart = computePaddedStart(newStart, lesson.pickup_required, pickupBuffer);
 
       await repo.deactivateLessonReservations(tx, id);
