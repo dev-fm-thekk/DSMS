@@ -241,11 +241,12 @@ describe('numbering and codes are per school', () => {
           date,
         ])
       ).rows[0]!.n;
-    expect(await n(ids.firstgear, '2026-05-10')).toBe('FG/2026-27/INV/000001');
-    expect(await n(ids.firstgear, '2026-05-11')).toBe('FG/2026-27/INV/000002');
-    expect(await n(ids.roadstar, '2026-05-10')).toBe('RS/2026-27/INV/000001');
-    expect(await n(ids.firstgear, '2027-04-01')).toBe('FG/2027-28/INV/000001');
-    expect(await n(ids.firstgear, '2027-03-31')).toBe('FG/2026-27/INV/000003');
+    // a financial year nothing else uses, so the counters start from 1 whatever ran before
+    expect(await n(ids.firstgear, '2090-05-10')).toBe('FG/2090-91/INV/000001');
+    expect(await n(ids.firstgear, '2090-05-11')).toBe('FG/2090-91/INV/000002');
+    expect(await n(ids.roadstar, '2090-05-10')).toBe('RS/2090-91/INV/000001');
+    expect(await n(ids.firstgear, '2091-04-01')).toBe('FG/2091-92/INV/000001');
+    expect(await n(ids.firstgear, '2091-03-31')).toBe('FG/2090-91/INV/000003');
   });
 });
 
@@ -326,8 +327,8 @@ describe('payments', () => {
   it('allocations can never exceed the payment', async () => {
     const pay = await c.query<{ id: string }>(
       `INSERT INTO payments (tenant_id, receipt_number, learner_id, payer_name, method, amount_paise, reference)
-       VALUES ($1, 'FG/2026-27/RCT/000001', $2, 'Sunil Patil', 'upi', 50000, 'UPI123') RETURNING id`,
-      [ids.firstgear, fg.learner],
+       VALUES ($1, $3, $2, 'Sunil Patil', 'upi', 50000, 'UPI123') RETURNING id`,
+      [ids.firstgear, fg.learner, `T/${Date.now().toString(36)}/RCT/000001`],
     );
     const inv = await c.query<{ id: string }>(
       `INSERT INTO invoices (tenant_id, learner_id, status, bill_to_name, place_of_supply_state, taxable_value_paise, total_paise)
