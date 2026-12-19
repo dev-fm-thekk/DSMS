@@ -12,6 +12,11 @@ export const ERROR_CATALOGUE = {
   CONFLICT: { status: 409, message: 'This conflicts with existing data.' },
   VERSION_MISMATCH: { status: 412, message: 'This record changed. Reload and try again.' },
   BUSINESS_RULE: { status: 422, message: 'This is not allowed by a business rule.' },
+  PAYLOAD_TOO_LARGE: { status: 413, message: 'That is too large.' },
+  UNSUPPORTED_FILE_TYPE: {
+    status: 415,
+    message: 'Only JPEG, PNG, WebP or PDF files are accepted.',
+  },
   RATE_LIMITED: { status: 429, message: 'Too many requests. Try again shortly.' },
   IDEMPOTENCY_CONFLICT: {
     status: 409,

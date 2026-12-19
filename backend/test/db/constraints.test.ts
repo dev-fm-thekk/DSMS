@@ -175,29 +175,64 @@ describe('no double booking (exclusion constraints on resource_reservations)', (
     expect(err.code).toBe('23P01');
   });
 
-  it('two different schools may use the same clock time (isolation of resources)', async () => {
-    const rs = await pick(c, ids.roadstar).catch(() => null);
-    expect(rs).toBeNull(); // roadstar has no learner/instructors seeded; resources are separate rows anyway
+  it('two different schools can book the very same clock time (resources are per school)', async () => {
+    // Roadstar has cars but no instructor yet: give it one inside this rolled-back transaction
+    const user = await c.query<{ id: string }>(
+      `INSERT INTO users (full_name, phone, status) VALUES ('Roadstar Instructor', '+919811111111', 'active') RETURNING id`,
+    );
+    const ins = await c.query<{ id: string }>(
+      `INSERT INTO instructors (tenant_id, user_id, employee_code, gender, driving_licence_number, driving_licence_expires_on, joined_on)
+       VALUES ($1, $2, 'INS-RS1', 'male', 'MH1420200001', current_date + 365, current_date) RETURNING id`,
+      [ids.roadstar, user.rows[0]!.id],
+    );
+    const rsCar = (
+      await c.query<{ id: string }>(
+        `SELECT id FROM vehicles WHERE tenant_id = $1 AND vehicle_type = 'car' ORDER BY display_name LIMIT 1`,
+        [ids.roadstar],
+      )
+    ).rows[0]!.id;
+    const rsLearner = await newLearner(c, ids.roadstar, 'Roadstar Learner');
+
+    await bookTrial(c, {
+      tenantId: ids.firstgear,
+      learnerId: fg.learner,
+      instructorId: fg.instructors[0]!,
+      vehicleId: fg.cars[0]!,
+      start: at('07'),
+      end: at('07', '45'),
+    });
+    await bookTrial(c, {
+      tenantId: ids.roadstar,
+      learnerId: rsLearner,
+      instructorId: ins.rows[0]!.id,
+      vehicleId: rsCar,
+      start: at('07'),
+      end: at('07', '45'),
+    });
   });
 });
 
 describe('numbering and codes are per school', () => {
-  it('learner codes restart in each school', async () => {
-    const prevFirstgear = Number(
-      (
-        await c.query<{ last_value: number }>(
-          `SELECT COALESCE((SELECT last_value FROM document_sequences WHERE tenant_id = $1 AND series = 'L' AND financial_year = 'ALL'), 0) AS last_value`,
-          [ids.firstgear],
-        )
-      ).rows[0]!.last_value,
-    );
+  it('learner codes count up separately in each school', async () => {
+    const next = async (tenant: string) =>
+      Number(
+        (
+          await c.query<{ last_value: number }>(
+            `SELECT COALESCE((SELECT last_value FROM document_sequences WHERE tenant_id = $1 AND series = 'L' AND financial_year = 'ALL'), 0) AS last_value`,
+            [tenant],
+          )
+        ).rows[0]!.last_value,
+      ) + 1;
+    const fgNext = await next(ids.firstgear);
+    const rsNext = await next(ids.roadstar);
     const a = await newLearner(c, ids.firstgear, 'A');
     const b = await newLearner(c, ids.roadstar, 'B');
     const code = async (id: string) =>
       (await c.query<{ code: string }>(`SELECT code FROM learners WHERE id = $1`, [id])).rows[0]!
         .code;
-    expect(await code(b)).toBe('L-000001'); // Roadstar's first learner
-    expect(await code(a)).toBe(`L-${String(prevFirstgear + 1).padStart(6, '0')}`); // FirstGear continues its own counter
+    const pad = (n: number) => `L-${String(n).padStart(6, '0')}`;
+    expect(await code(a)).toBe(pad(fgNext));
+    expect(await code(b)).toBe(pad(rsNext)); // each school has its own counter
   });
 
   it("invoice numbers use each school's prefix and their own counter, per financial year", async () => {
@@ -208,11 +243,12 @@ describe('numbering and codes are per school', () => {
           date,
         ])
       ).rows[0]!.n;
-    expect(await n(ids.firstgear, '2026-05-10')).toBe('FG/2026-27/INV/000001');
-    expect(await n(ids.firstgear, '2026-05-11')).toBe('FG/2026-27/INV/000002');
-    expect(await n(ids.roadstar, '2026-05-10')).toBe('RS/2026-27/INV/000001');
-    expect(await n(ids.firstgear, '2027-04-01')).toBe('FG/2027-28/INV/000001');
-    expect(await n(ids.firstgear, '2027-03-31')).toBe('FG/2026-27/INV/000003');
+    // a financial year nothing else uses, so the counters start from 1 whatever ran before
+    expect(await n(ids.firstgear, '2090-05-10')).toBe('FG/2090-91/INV/000001');
+    expect(await n(ids.firstgear, '2090-05-11')).toBe('FG/2090-91/INV/000002');
+    expect(await n(ids.roadstar, '2090-05-10')).toBe('RS/2090-91/INV/000001');
+    expect(await n(ids.firstgear, '2091-04-01')).toBe('FG/2091-92/INV/000001');
+    expect(await n(ids.firstgear, '2091-03-31')).toBe('FG/2090-91/INV/000003');
   });
 });
 
@@ -293,8 +329,8 @@ describe('payments', () => {
   it('allocations can never exceed the payment', async () => {
     const pay = await c.query<{ id: string }>(
       `INSERT INTO payments (tenant_id, receipt_number, learner_id, payer_name, method, amount_paise, reference)
-       VALUES ($1, 'FG/2026-27/RCT/000001', $2, 'Sunil Patil', 'upi', 50000, 'UPI123') RETURNING id`,
-      [ids.firstgear, fg.learner],
+       VALUES ($1, $3, $2, 'Sunil Patil', 'upi', 50000, 'UPI123') RETURNING id`,
+      [ids.firstgear, fg.learner, `T/${Date.now().toString(36)}/RCT/000001`],
     );
     const inv = await c.query<{ id: string }>(
       `INSERT INTO invoices (tenant_id, learner_id, status, bill_to_name, place_of_supply_state, taxable_value_paise, total_paise)

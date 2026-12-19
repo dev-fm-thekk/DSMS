@@ -1,10 +1,10 @@
 import { relations } from 'drizzle-orm/relations';
 import {
-  tenantsInApp,
-  accessTokensInApp,
   usersInApp,
-  authSessionsInApp,
+  tenantsInApp,
   filesInApp,
+  authSessionsInApp,
+  accessTokensInApp,
   tenantProfileInApp,
   instructorsInApp,
   instructorPayRatesInApp,
@@ -12,31 +12,31 @@ import {
   instructorShiftAssignmentsInApp,
   vehicleDocumentsInApp,
   vehiclesInApp,
-  instructorLeavesInApp,
-  vehicleServiceRecordsInApp,
   vehicleIncidentsInApp,
+  lessonsInApp,
+  vehicleServiceRecordsInApp,
   fuelLogsInApp,
-  enquiryActivitiesInApp,
+  instructorLeavesInApp,
   enquiriesInApp,
+  enquiryActivitiesInApp,
   coursesInApp,
   learnersInApp,
   vehicleUsageLogsInApp,
   trafficFinesInApp,
-  lessonsInApp,
   invoiceLinesInApp,
   learnerAddressesInApp,
   guardiansInApp,
   learnerDocumentsInApp,
   coursePriceHistoryInApp,
-  enrollmentEntitlementsInApp,
   enrollmentsInApp,
+  enrollmentEntitlementsInApp,
   enrollmentAgreementsInApp,
   enrollmentInstallmentsInApp,
   invoicesInApp,
   rtoTestsInApp,
   courseComponentsInApp,
-  resourceReservationsInApp,
   classSessionsInApp,
+  resourceReservationsInApp,
   lessonEventsInApp,
   disruptionsInApp,
   skillsInApp,
@@ -47,8 +47,8 @@ import {
   licencesInApp,
   licenceJourneysInApp,
   licenceJourneyEventsInApp,
-  paymentsInApp,
   paymentAllocationsInApp,
+  paymentsInApp,
   creditNotesInApp,
   refundsInApp,
   payrollPeriodsInApp,
@@ -75,98 +75,7 @@ import {
   idempotencyKeysInApp,
 } from './schema';
 
-export const accessTokensInAppRelations = relations(accessTokensInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [accessTokensInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  usersInApp: one(usersInApp, {
-    fields: [accessTokensInApp.createdBy],
-    references: [usersInApp.id],
-  }),
-}));
-
-export const tenantsInAppRelations = relations(tenantsInApp, ({ one, many }) => ({
-  accessTokensInApps: many(accessTokensInApp),
-  filesInApps: many(filesInApp),
-  tenantProfileInApps: many(tenantProfileInApp),
-  instructorsInApps: many(instructorsInApp),
-  instructorPayRatesInApps: many(instructorPayRatesInApp),
-  shiftTemplatesInApps: many(shiftTemplatesInApp),
-  instructorShiftAssignmentsInApps: many(instructorShiftAssignmentsInApp),
-  vehicleDocumentsInApps: many(vehicleDocumentsInApp),
-  instructorLeavesInApps: many(instructorLeavesInApp),
-  vehiclesInApps: many(vehiclesInApp),
-  vehicleServiceRecordsInApps: many(vehicleServiceRecordsInApp),
-  fuelLogsInApps: many(fuelLogsInApp),
-  enquiryActivitiesInApps: many(enquiryActivitiesInApp),
-  enquiriesInApps: many(enquiriesInApp),
-  learnersInApps: many(learnersInApp),
-  vehicleUsageLogsInApps: many(vehicleUsageLogsInApp),
-  trafficFinesInApps: many(trafficFinesInApp),
-  learnerAddressesInApps: many(learnerAddressesInApp),
-  guardiansInApps: many(guardiansInApp),
-  learnerDocumentsInApps: many(learnerDocumentsInApp),
-  coursesInApps: many(coursesInApp),
-  coursePriceHistoryInApps: many(coursePriceHistoryInApp),
-  enrollmentEntitlementsInApps: many(enrollmentEntitlementsInApp),
-  enrollmentAgreementsInApps: many(enrollmentAgreementsInApp),
-  enrollmentInstallmentsInApps: many(enrollmentInstallmentsInApp),
-  lessonsInApps: many(lessonsInApp),
-  enrollmentsInApps: many(enrollmentsInApp),
-  courseComponentsInApps: many(courseComponentsInApp),
-  resourceReservationsInApps: many(resourceReservationsInApp),
-  lessonEventsInApps: many(lessonEventsInApp),
-  classSessionsInApps: many(classSessionsInApp),
-  disruptionsInApps: many(disruptionsInApp),
-  skillsInApps: many(skillsInApp),
-  lessonReportsInApps: many(lessonReportsInApp),
-  questionsInApps: many(questionsInApp),
-  questionOptionsInApps: many(questionOptionsInApp),
-  practiceAttemptsInApps: many(practiceAttemptsInApp),
-  licencesInApps: many(licencesInApp),
-  licenceJourneysInApps: many(licenceJourneysInApp),
-  licenceJourneyEventsInApps: many(licenceJourneyEventsInApp),
-  rtoTestsInApps: many(rtoTestsInApp),
-  invoicesInApps: many(invoicesInApp),
-  invoiceLinesInApps: many(invoiceLinesInApp),
-  paymentsInApps: many(paymentsInApp),
-  paymentAllocationsInApps: many(paymentAllocationsInApp),
-  creditNotesInApps: many(creditNotesInApp),
-  refundsInApps: many(refundsInApp),
-  payrollPeriodsInApps: many(payrollPeriodsInApp),
-  payrollEntriesInApps: many(payrollEntriesInApp),
-  payrollEntryLinesInApps: many(payrollEntryLinesInApp),
-  notificationsInApps: many(notificationsInApp),
-  pushSubscriptionsInApps: many(pushSubscriptionsInApp),
-  reviewsInApps: many(reviewsInApp),
-  outboxEventsInApps: many(outboxEventsInApp),
-  auditLogsInApps: many(auditLogsInApp),
-  plansInApp: one(plansInApp, {
-    fields: [tenantsInApp.planId],
-    references: [plansInApp.id],
-  }),
-  usersInApp: one(usersInApp, {
-    fields: [tenantsInApp.createdByUserId],
-    references: [usersInApp.id],
-  }),
-  vehicleIncidentsInApps: many(vehicleIncidentsInApp),
-  instructorVehicleQualificationsInApps: many(instructorVehicleQualificationsInApp),
-  documentSequencesInApps: many(documentSequencesInApp),
-  lessonSkillAssessmentsInApps: many(lessonSkillAssessmentsInApp),
-  notificationPreferencesInApps: many(notificationPreferencesInApp),
-  settingsInApps: many(settingsInApp),
-  classAttendancesInApps: many(classAttendancesInApp),
-  practiceAttemptAnswersInApps: many(practiceAttemptAnswersInApp),
-  learnerGuardiansInApps: many(learnerGuardiansInApp),
-  disruptionImpactsInApps: many(disruptionImpactsInApp),
-  tenantMembershipsInApps: many(tenantMembershipsInApp),
-  idempotencyKeysInApps: many(idempotencyKeysInApp),
-}));
-
 export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
-  accessTokensInApps: many(accessTokensInApp),
-  authSessionsInApps: many(authSessionsInApp),
   usersInApp_createdBy: one(usersInApp, {
     fields: [usersInApp.createdBy],
     references: [usersInApp.id],
@@ -184,15 +93,17 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
     relationName: 'usersInApp_updatedBy_usersInApp_id',
   }),
   filesInApps: many(filesInApp),
+  authSessionsInApps: many(authSessionsInApp),
+  accessTokensInApps: many(accessTokensInApp),
   tenantProfileInApps: many(tenantProfileInApp),
+  instructorsInApps_createdBy: many(instructorsInApp, {
+    relationName: 'instructorsInApp_createdBy_usersInApp_id',
+  }),
   instructorsInApps_updatedBy: many(instructorsInApp, {
     relationName: 'instructorsInApp_updatedBy_usersInApp_id',
   }),
   instructorsInApps_userId: many(instructorsInApp, {
     relationName: 'instructorsInApp_userId_usersInApp_id',
-  }),
-  instructorsInApps_createdBy: many(instructorsInApp, {
-    relationName: 'instructorsInApp_createdBy_usersInApp_id',
   }),
   instructorPayRatesInApps_createdBy: many(instructorPayRatesInApp, {
     relationName: 'instructorPayRatesInApp_createdBy_usersInApp_id',
@@ -212,14 +123,41 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
   vehicleDocumentsInApps_updatedBy: many(vehicleDocumentsInApp, {
     relationName: 'vehicleDocumentsInApp_updatedBy_usersInApp_id',
   }),
-  instructorLeavesInApps_requestedBy: many(instructorLeavesInApp, {
-    relationName: 'instructorLeavesInApp_requestedBy_usersInApp_id',
+  vehicleIncidentsInApps_acknowledgedBy: many(vehicleIncidentsInApp, {
+    relationName: 'vehicleIncidentsInApp_acknowledgedBy_usersInApp_id',
+  }),
+  vehicleIncidentsInApps_createdBy: many(vehicleIncidentsInApp, {
+    relationName: 'vehicleIncidentsInApp_createdBy_usersInApp_id',
+  }),
+  vehicleIncidentsInApps_reportedBy: many(vehicleIncidentsInApp, {
+    relationName: 'vehicleIncidentsInApp_reportedBy_usersInApp_id',
+  }),
+  vehicleIncidentsInApps_updatedBy: many(vehicleIncidentsInApp, {
+    relationName: 'vehicleIncidentsInApp_updatedBy_usersInApp_id',
+  }),
+  vehicleServiceRecordsInApps_createdBy: many(vehicleServiceRecordsInApp, {
+    relationName: 'vehicleServiceRecordsInApp_createdBy_usersInApp_id',
+  }),
+  vehicleServiceRecordsInApps_updatedBy: many(vehicleServiceRecordsInApp, {
+    relationName: 'vehicleServiceRecordsInApp_updatedBy_usersInApp_id',
+  }),
+  fuelLogsInApps_createdBy: many(fuelLogsInApp, {
+    relationName: 'fuelLogsInApp_createdBy_usersInApp_id',
+  }),
+  fuelLogsInApps_filledBy: many(fuelLogsInApp, {
+    relationName: 'fuelLogsInApp_filledBy_usersInApp_id',
+  }),
+  fuelLogsInApps_updatedBy: many(fuelLogsInApp, {
+    relationName: 'fuelLogsInApp_updatedBy_usersInApp_id',
+  }),
+  instructorLeavesInApps_createdBy: many(instructorLeavesInApp, {
+    relationName: 'instructorLeavesInApp_createdBy_usersInApp_id',
   }),
   instructorLeavesInApps_decidedBy: many(instructorLeavesInApp, {
     relationName: 'instructorLeavesInApp_decidedBy_usersInApp_id',
   }),
-  instructorLeavesInApps_createdBy: many(instructorLeavesInApp, {
-    relationName: 'instructorLeavesInApp_createdBy_usersInApp_id',
+  instructorLeavesInApps_requestedBy: many(instructorLeavesInApp, {
+    relationName: 'instructorLeavesInApp_requestedBy_usersInApp_id',
   }),
   instructorLeavesInApps_updatedBy: many(instructorLeavesInApp, {
     relationName: 'instructorLeavesInApp_updatedBy_usersInApp_id',
@@ -229,21 +167,6 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
   }),
   vehiclesInApps_updatedBy: many(vehiclesInApp, {
     relationName: 'vehiclesInApp_updatedBy_usersInApp_id',
-  }),
-  vehicleServiceRecordsInApps_createdBy: many(vehicleServiceRecordsInApp, {
-    relationName: 'vehicleServiceRecordsInApp_createdBy_usersInApp_id',
-  }),
-  vehicleServiceRecordsInApps_updatedBy: many(vehicleServiceRecordsInApp, {
-    relationName: 'vehicleServiceRecordsInApp_updatedBy_usersInApp_id',
-  }),
-  fuelLogsInApps_filledBy: many(fuelLogsInApp, {
-    relationName: 'fuelLogsInApp_filledBy_usersInApp_id',
-  }),
-  fuelLogsInApps_createdBy: many(fuelLogsInApp, {
-    relationName: 'fuelLogsInApp_createdBy_usersInApp_id',
-  }),
-  fuelLogsInApps_updatedBy: many(fuelLogsInApp, {
-    relationName: 'fuelLogsInApp_updatedBy_usersInApp_id',
   }),
   enquiryActivitiesInApps: many(enquiryActivitiesInApp),
   enquiriesInApps_assignedTo: many(enquiriesInApp, {
@@ -255,20 +178,20 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
   enquiriesInApps_updatedBy: many(enquiriesInApp, {
     relationName: 'enquiriesInApp_updatedBy_usersInApp_id',
   }),
-  learnersInApps_userId: many(learnersInApp, {
-    relationName: 'learnersInApp_userId_usersInApp_id',
-  }),
   learnersInApps_createdBy: many(learnersInApp, {
     relationName: 'learnersInApp_createdBy_usersInApp_id',
   }),
   learnersInApps_updatedBy: many(learnersInApp, {
     relationName: 'learnersInApp_updatedBy_usersInApp_id',
   }),
-  vehicleUsageLogsInApps_driverUserId: many(vehicleUsageLogsInApp, {
-    relationName: 'vehicleUsageLogsInApp_driverUserId_usersInApp_id',
+  learnersInApps_userId: many(learnersInApp, {
+    relationName: 'learnersInApp_userId_usersInApp_id',
   }),
   vehicleUsageLogsInApps_createdBy: many(vehicleUsageLogsInApp, {
     relationName: 'vehicleUsageLogsInApp_createdBy_usersInApp_id',
+  }),
+  vehicleUsageLogsInApps_driverUserId: many(vehicleUsageLogsInApp, {
+    relationName: 'vehicleUsageLogsInApp_driverUserId_usersInApp_id',
   }),
   vehicleUsageLogsInApps_updatedBy: many(vehicleUsageLogsInApp, {
     relationName: 'vehicleUsageLogsInApp_updatedBy_usersInApp_id',
@@ -288,23 +211,23 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
   learnerAddressesInApps_updatedBy: many(learnerAddressesInApp, {
     relationName: 'learnerAddressesInApp_updatedBy_usersInApp_id',
   }),
-  guardiansInApps_userId: many(guardiansInApp, {
-    relationName: 'guardiansInApp_userId_usersInApp_id',
-  }),
   guardiansInApps_createdBy: many(guardiansInApp, {
     relationName: 'guardiansInApp_createdBy_usersInApp_id',
   }),
   guardiansInApps_updatedBy: many(guardiansInApp, {
     relationName: 'guardiansInApp_updatedBy_usersInApp_id',
   }),
-  learnerDocumentsInApps_verifiedBy: many(learnerDocumentsInApp, {
-    relationName: 'learnerDocumentsInApp_verifiedBy_usersInApp_id',
+  guardiansInApps_userId: many(guardiansInApp, {
+    relationName: 'guardiansInApp_userId_usersInApp_id',
   }),
   learnerDocumentsInApps_createdBy: many(learnerDocumentsInApp, {
     relationName: 'learnerDocumentsInApp_createdBy_usersInApp_id',
   }),
   learnerDocumentsInApps_updatedBy: many(learnerDocumentsInApp, {
     relationName: 'learnerDocumentsInApp_updatedBy_usersInApp_id',
+  }),
+  learnerDocumentsInApps_verifiedBy: many(learnerDocumentsInApp, {
+    relationName: 'learnerDocumentsInApp_verifiedBy_usersInApp_id',
   }),
   coursesInApps_createdBy: many(coursesInApp, {
     relationName: 'coursesInApp_createdBy_usersInApp_id',
@@ -390,35 +313,35 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
   rtoTestsInApps_updatedBy: many(rtoTestsInApp, {
     relationName: 'rtoTestsInApp_updatedBy_usersInApp_id',
   }),
-  invoicesInApps_issuedBy: many(invoicesInApp, {
-    relationName: 'invoicesInApp_issuedBy_usersInApp_id',
-  }),
   invoicesInApps_createdBy: many(invoicesInApp, {
     relationName: 'invoicesInApp_createdBy_usersInApp_id',
+  }),
+  invoicesInApps_issuedBy: many(invoicesInApp, {
+    relationName: 'invoicesInApp_issuedBy_usersInApp_id',
   }),
   invoicesInApps_updatedBy: many(invoicesInApp, {
     relationName: 'invoicesInApp_updatedBy_usersInApp_id',
   }),
-  paymentsInApps_receivedBy: many(paymentsInApp, {
-    relationName: 'paymentsInApp_receivedBy_usersInApp_id',
+  paymentAllocationsInApps: many(paymentAllocationsInApp),
+  creditNotesInApps: many(creditNotesInApp),
+  refundsInApps: many(refundsInApp),
+  payrollPeriodsInApps_createdBy: many(payrollPeriodsInApp, {
+    relationName: 'payrollPeriodsInApp_createdBy_usersInApp_id',
+  }),
+  payrollPeriodsInApps_finalizedBy: many(payrollPeriodsInApp, {
+    relationName: 'payrollPeriodsInApp_finalizedBy_usersInApp_id',
+  }),
+  payrollPeriodsInApps_updatedBy: many(payrollPeriodsInApp, {
+    relationName: 'payrollPeriodsInApp_updatedBy_usersInApp_id',
   }),
   paymentsInApps_createdBy: many(paymentsInApp, {
     relationName: 'paymentsInApp_createdBy_usersInApp_id',
   }),
+  paymentsInApps_receivedBy: many(paymentsInApp, {
+    relationName: 'paymentsInApp_receivedBy_usersInApp_id',
+  }),
   paymentsInApps_updatedBy: many(paymentsInApp, {
     relationName: 'paymentsInApp_updatedBy_usersInApp_id',
-  }),
-  paymentAllocationsInApps: many(paymentAllocationsInApp),
-  creditNotesInApps: many(creditNotesInApp),
-  refundsInApps: many(refundsInApp),
-  payrollPeriodsInApps_finalizedBy: many(payrollPeriodsInApp, {
-    relationName: 'payrollPeriodsInApp_finalizedBy_usersInApp_id',
-  }),
-  payrollPeriodsInApps_createdBy: many(payrollPeriodsInApp, {
-    relationName: 'payrollPeriodsInApp_createdBy_usersInApp_id',
-  }),
-  payrollPeriodsInApps_updatedBy: many(payrollPeriodsInApp, {
-    relationName: 'payrollPeriodsInApp_updatedBy_usersInApp_id',
   }),
   payrollEntriesInApps_createdBy: many(payrollEntriesInApp, {
     relationName: 'payrollEntriesInApp_createdBy_usersInApp_id',
@@ -429,50 +352,31 @@ export const usersInAppRelations = relations(usersInApp, ({ one, many }) => ({
   notificationsInApps: many(notificationsInApp),
   pushSubscriptionsInApps: many(pushSubscriptionsInApp),
   auditLogsInApps: many(auditLogsInApp),
-  platformAdminsInApps_userId: many(platformAdminsInApp, {
-    relationName: 'platformAdminsInApp_userId_usersInApp_id',
-  }),
   platformAdminsInApps_createdBy: many(platformAdminsInApp, {
     relationName: 'platformAdminsInApp_createdBy_usersInApp_id',
   }),
+  platformAdminsInApps_userId: many(platformAdminsInApp, {
+    relationName: 'platformAdminsInApp_userId_usersInApp_id',
+  }),
   tenantsInApps: many(tenantsInApp),
-  vehicleIncidentsInApps_reportedBy: many(vehicleIncidentsInApp, {
-    relationName: 'vehicleIncidentsInApp_reportedBy_usersInApp_id',
-  }),
-  vehicleIncidentsInApps_acknowledgedBy: many(vehicleIncidentsInApp, {
-    relationName: 'vehicleIncidentsInApp_acknowledgedBy_usersInApp_id',
-  }),
-  vehicleIncidentsInApps_createdBy: many(vehicleIncidentsInApp, {
-    relationName: 'vehicleIncidentsInApp_createdBy_usersInApp_id',
-  }),
-  vehicleIncidentsInApps_updatedBy: many(vehicleIncidentsInApp, {
-    relationName: 'vehicleIncidentsInApp_updatedBy_usersInApp_id',
-  }),
   membershipRolesInApps: many(membershipRolesInApp),
   notificationPreferencesInApps: many(notificationPreferencesInApp),
   settingsInApps: many(settingsInApp),
   classAttendancesInApps: many(classAttendancesInApp),
   disruptionImpactsInApps: many(disruptionImpactsInApp),
-  tenantMembershipsInApps_userId: many(tenantMembershipsInApp, {
-    relationName: 'tenantMembershipsInApp_userId_usersInApp_id',
+  tenantMembershipsInApps_createdBy: many(tenantMembershipsInApp, {
+    relationName: 'tenantMembershipsInApp_createdBy_usersInApp_id',
   }),
   tenantMembershipsInApps_invitedBy: many(tenantMembershipsInApp, {
     relationName: 'tenantMembershipsInApp_invitedBy_usersInApp_id',
   }),
-  tenantMembershipsInApps_createdBy: many(tenantMembershipsInApp, {
-    relationName: 'tenantMembershipsInApp_createdBy_usersInApp_id',
-  }),
   tenantMembershipsInApps_updatedBy: many(tenantMembershipsInApp, {
     relationName: 'tenantMembershipsInApp_updatedBy_usersInApp_id',
   }),
-  idempotencyKeysInApps: many(idempotencyKeysInApp),
-}));
-
-export const authSessionsInAppRelations = relations(authSessionsInApp, ({ one }) => ({
-  usersInApp: one(usersInApp, {
-    fields: [authSessionsInApp.userId],
-    references: [usersInApp.id],
+  tenantMembershipsInApps_userId: many(tenantMembershipsInApp, {
+    relationName: 'tenantMembershipsInApp_userId_usersInApp_id',
   }),
+  idempotencyKeysInApps: many(idempotencyKeysInApp),
 }));
 
 export const filesInAppRelations = relations(filesInApp, ({ one, many }) => ({
@@ -491,10 +395,10 @@ export const filesInAppRelations = relations(filesInApp, ({ one, many }) => ({
   trafficFinesInApps: many(trafficFinesInApp),
   learnerDocumentsInApps: many(learnerDocumentsInApp),
   enrollmentAgreementsInApps_tenantId: many(enrollmentAgreementsInApp, {
-    relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_id',
+    relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_tenantId',
   }),
   enrollmentAgreementsInApps_tenantId: many(enrollmentAgreementsInApp, {
-    relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_id',
+    relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_tenantId',
   }),
   questionsInApps: many(questionsInApp),
   licencesInApps: many(licencesInApp),
@@ -503,14 +407,110 @@ export const filesInAppRelations = relations(filesInApp, ({ one, many }) => ({
   payrollEntriesInApps: many(payrollEntriesInApp),
 }));
 
+export const tenantsInAppRelations = relations(tenantsInApp, ({ one, many }) => ({
+  filesInApps: many(filesInApp),
+  accessTokensInApps: many(accessTokensInApp),
+  tenantProfileInApps: many(tenantProfileInApp),
+  instructorsInApps: many(instructorsInApp),
+  instructorPayRatesInApps: many(instructorPayRatesInApp),
+  shiftTemplatesInApps: many(shiftTemplatesInApp),
+  instructorShiftAssignmentsInApps: many(instructorShiftAssignmentsInApp),
+  vehicleDocumentsInApps: many(vehicleDocumentsInApp),
+  vehicleIncidentsInApps: many(vehicleIncidentsInApp),
+  vehicleServiceRecordsInApps: many(vehicleServiceRecordsInApp),
+  fuelLogsInApps: many(fuelLogsInApp),
+  instructorLeavesInApps: many(instructorLeavesInApp),
+  vehiclesInApps: many(vehiclesInApp),
+  enquiryActivitiesInApps: many(enquiryActivitiesInApp),
+  enquiriesInApps: many(enquiriesInApp),
+  learnersInApps: many(learnersInApp),
+  vehicleUsageLogsInApps: many(vehicleUsageLogsInApp),
+  trafficFinesInApps: many(trafficFinesInApp),
+  learnerAddressesInApps: many(learnerAddressesInApp),
+  guardiansInApps: many(guardiansInApp),
+  learnerDocumentsInApps: many(learnerDocumentsInApp),
+  coursesInApps: many(coursesInApp),
+  coursePriceHistoryInApps: many(coursePriceHistoryInApp),
+  enrollmentEntitlementsInApps: many(enrollmentEntitlementsInApp),
+  enrollmentAgreementsInApps: many(enrollmentAgreementsInApp),
+  enrollmentInstallmentsInApps: many(enrollmentInstallmentsInApp),
+  lessonsInApps: many(lessonsInApp),
+  enrollmentsInApps: many(enrollmentsInApp),
+  courseComponentsInApps: many(courseComponentsInApp),
+  resourceReservationsInApps: many(resourceReservationsInApp),
+  lessonEventsInApps: many(lessonEventsInApp),
+  classSessionsInApps: many(classSessionsInApp),
+  disruptionsInApps: many(disruptionsInApp),
+  skillsInApps: many(skillsInApp),
+  lessonReportsInApps: many(lessonReportsInApp),
+  questionsInApps: many(questionsInApp),
+  questionOptionsInApps: many(questionOptionsInApp),
+  practiceAttemptsInApps: many(practiceAttemptsInApp),
+  licencesInApps: many(licencesInApp),
+  licenceJourneysInApps: many(licenceJourneysInApp),
+  licenceJourneyEventsInApps: many(licenceJourneyEventsInApp),
+  rtoTestsInApps: many(rtoTestsInApp),
+  invoicesInApps: many(invoicesInApp),
+  paymentAllocationsInApps: many(paymentAllocationsInApp),
+  creditNotesInApps: many(creditNotesInApp),
+  refundsInApps: many(refundsInApp),
+  payrollPeriodsInApps: many(payrollPeriodsInApp),
+  invoiceLinesInApps: many(invoiceLinesInApp),
+  paymentsInApps: many(paymentsInApp),
+  payrollEntriesInApps: many(payrollEntriesInApp),
+  payrollEntryLinesInApps: many(payrollEntryLinesInApp),
+  notificationsInApps: many(notificationsInApp),
+  pushSubscriptionsInApps: many(pushSubscriptionsInApp),
+  reviewsInApps: many(reviewsInApp),
+  outboxEventsInApps: many(outboxEventsInApp),
+  auditLogsInApps: many(auditLogsInApp),
+  usersInApp: one(usersInApp, {
+    fields: [tenantsInApp.createdByUserId],
+    references: [usersInApp.id],
+  }),
+  plansInApp: one(plansInApp, {
+    fields: [tenantsInApp.planId],
+    references: [plansInApp.id],
+  }),
+  instructorVehicleQualificationsInApps: many(instructorVehicleQualificationsInApp),
+  documentSequencesInApps: many(documentSequencesInApp),
+  lessonSkillAssessmentsInApps: many(lessonSkillAssessmentsInApp),
+  notificationPreferencesInApps: many(notificationPreferencesInApp),
+  settingsInApps: many(settingsInApp),
+  classAttendancesInApps: many(classAttendancesInApp),
+  practiceAttemptAnswersInApps: many(practiceAttemptAnswersInApp),
+  learnerGuardiansInApps: many(learnerGuardiansInApp),
+  disruptionImpactsInApps: many(disruptionImpactsInApp),
+  tenantMembershipsInApps: many(tenantMembershipsInApp),
+  idempotencyKeysInApps: many(idempotencyKeysInApp),
+}));
+
+export const authSessionsInAppRelations = relations(authSessionsInApp, ({ one }) => ({
+  usersInApp: one(usersInApp, {
+    fields: [authSessionsInApp.userId],
+    references: [usersInApp.id],
+  }),
+}));
+
+export const accessTokensInAppRelations = relations(accessTokensInApp, ({ one }) => ({
+  usersInApp: one(usersInApp, {
+    fields: [accessTokensInApp.createdBy],
+    references: [usersInApp.id],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [accessTokensInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
+}));
+
 export const tenantProfileInAppRelations = relations(tenantProfileInApp, ({ one }) => ({
+  filesInApp: one(filesInApp, {
+    fields: [tenantProfileInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
   tenantsInApp: one(tenantsInApp, {
     fields: [tenantProfileInApp.tenantId],
     references: [tenantsInApp.id],
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [tenantProfileInApp.tenantId],
-    references: [filesInApp.id],
   }),
   usersInApp: one(usersInApp, {
     fields: [tenantProfileInApp.updatedBy],
@@ -519,24 +519,24 @@ export const tenantProfileInAppRelations = relations(tenantProfileInApp, ({ one 
 }));
 
 export const instructorsInAppRelations = relations(instructorsInApp, ({ one, many }) => ({
-  usersInApp_updatedBy: one(usersInApp, {
-    fields: [instructorsInApp.updatedBy],
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [instructorsInApp.createdBy],
     references: [usersInApp.id],
-    relationName: 'instructorsInApp_updatedBy_usersInApp_id',
+    relationName: 'instructorsInApp_createdBy_usersInApp_id',
   }),
   tenantsInApp: one(tenantsInApp, {
     fields: [instructorsInApp.tenantId],
     references: [tenantsInApp.id],
   }),
+  usersInApp_updatedBy: one(usersInApp, {
+    fields: [instructorsInApp.updatedBy],
+    references: [usersInApp.id],
+    relationName: 'instructorsInApp_updatedBy_usersInApp_id',
+  }),
   usersInApp_userId: one(usersInApp, {
     fields: [instructorsInApp.userId],
     references: [usersInApp.id],
     relationName: 'instructorsInApp_userId_usersInApp_id',
-  }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [instructorsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'instructorsInApp_createdBy_usersInApp_id',
   }),
   instructorPayRatesInApps: many(instructorPayRatesInApp),
   instructorShiftAssignmentsInApps: many(instructorShiftAssignmentsInApp),
@@ -552,18 +552,18 @@ export const instructorsInAppRelations = relations(instructorsInApp, ({ one, man
 }));
 
 export const instructorPayRatesInAppRelations = relations(instructorPayRatesInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [instructorPayRatesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [instructorPayRatesInApp.tenantId],
-    references: [instructorsInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [instructorPayRatesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'instructorPayRatesInApp_createdBy_usersInApp_id',
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [instructorPayRatesInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [instructorPayRatesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [instructorPayRatesInApp.updatedBy],
@@ -583,22 +583,22 @@ export const shiftTemplatesInAppRelations = relations(shiftTemplatesInApp, ({ on
 export const instructorShiftAssignmentsInAppRelations = relations(
   instructorShiftAssignmentsInApp,
   ({ one }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [instructorShiftAssignmentsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
-    instructorsInApp: one(instructorsInApp, {
-      fields: [instructorShiftAssignmentsInApp.tenantId],
-      references: [instructorsInApp.id],
-    }),
-    shiftTemplatesInApp: one(shiftTemplatesInApp, {
-      fields: [instructorShiftAssignmentsInApp.tenantId],
-      references: [shiftTemplatesInApp.id],
-    }),
     usersInApp_createdBy: one(usersInApp, {
       fields: [instructorShiftAssignmentsInApp.createdBy],
       references: [usersInApp.id],
       relationName: 'instructorShiftAssignmentsInApp_createdBy_usersInApp_id',
+    }),
+    instructorsInApp: one(instructorsInApp, {
+      fields: [instructorShiftAssignmentsInApp.tenantId],
+      references: [instructorsInApp.tenantId],
+    }),
+    shiftTemplatesInApp: one(shiftTemplatesInApp, {
+      fields: [instructorShiftAssignmentsInApp.tenantId],
+      references: [shiftTemplatesInApp.tenantId],
+    }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [instructorShiftAssignmentsInApp.tenantId],
+      references: [tenantsInApp.id],
     }),
     usersInApp_updatedBy: one(usersInApp, {
       fields: [instructorShiftAssignmentsInApp.updatedBy],
@@ -609,144 +609,58 @@ export const instructorShiftAssignmentsInAppRelations = relations(
 );
 
 export const vehicleDocumentsInAppRelations = relations(vehicleDocumentsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [vehicleDocumentsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  vehiclesInApp: one(vehiclesInApp, {
-    fields: [vehicleDocumentsInApp.tenantId],
-    references: [vehiclesInApp.id],
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [vehicleDocumentsInApp.tenantId],
-    references: [filesInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [vehicleDocumentsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'vehicleDocumentsInApp_createdBy_usersInApp_id',
+  }),
+  filesInApp: one(filesInApp, {
+    fields: [vehicleDocumentsInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [vehicleDocumentsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [vehicleDocumentsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'vehicleDocumentsInApp_updatedBy_usersInApp_id',
   }),
+  vehiclesInApp: one(vehiclesInApp, {
+    fields: [vehicleDocumentsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
 }));
 
 export const vehiclesInAppRelations = relations(vehiclesInApp, ({ one, many }) => ({
   vehicleDocumentsInApps: many(vehicleDocumentsInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [vehiclesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
+  vehicleIncidentsInApps: many(vehicleIncidentsInApp),
+  vehicleServiceRecordsInApps: many(vehicleServiceRecordsInApp),
+  fuelLogsInApps: many(fuelLogsInApp),
   usersInApp_createdBy: one(usersInApp, {
     fields: [vehiclesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'vehiclesInApp_createdBy_usersInApp_id',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [vehiclesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [vehiclesInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'vehiclesInApp_updatedBy_usersInApp_id',
   }),
-  vehicleServiceRecordsInApps: many(vehicleServiceRecordsInApp),
-  fuelLogsInApps: many(fuelLogsInApp),
   vehicleUsageLogsInApps: many(vehicleUsageLogsInApp),
   trafficFinesInApps: many(trafficFinesInApp),
   lessonsInApps: many(lessonsInApp),
   enrollmentsInApps: many(enrollmentsInApp),
   resourceReservationsInApps: many(resourceReservationsInApp),
   rtoTestsInApps: many(rtoTestsInApp),
-  vehicleIncidentsInApps: many(vehicleIncidentsInApp),
 }));
-
-export const instructorLeavesInAppRelations = relations(instructorLeavesInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [instructorLeavesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [instructorLeavesInApp.tenantId],
-    references: [instructorsInApp.id],
-  }),
-  usersInApp_requestedBy: one(usersInApp, {
-    fields: [instructorLeavesInApp.requestedBy],
-    references: [usersInApp.id],
-    relationName: 'instructorLeavesInApp_requestedBy_usersInApp_id',
-  }),
-  usersInApp_decidedBy: one(usersInApp, {
-    fields: [instructorLeavesInApp.decidedBy],
-    references: [usersInApp.id],
-    relationName: 'instructorLeavesInApp_decidedBy_usersInApp_id',
-  }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [instructorLeavesInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'instructorLeavesInApp_createdBy_usersInApp_id',
-  }),
-  usersInApp_updatedBy: one(usersInApp, {
-    fields: [instructorLeavesInApp.updatedBy],
-    references: [usersInApp.id],
-    relationName: 'instructorLeavesInApp_updatedBy_usersInApp_id',
-  }),
-  resourceReservationsInApps: many(resourceReservationsInApp),
-  disruptionsInApps: many(disruptionsInApp),
-}));
-
-export const vehicleServiceRecordsInAppRelations = relations(
-  vehicleServiceRecordsInApp,
-  ({ one, many }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [vehicleServiceRecordsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
-    vehiclesInApp: one(vehiclesInApp, {
-      fields: [vehicleServiceRecordsInApp.tenantId],
-      references: [vehiclesInApp.id],
-    }),
-    vehicleIncidentsInApp: one(vehicleIncidentsInApp, {
-      fields: [vehicleServiceRecordsInApp.tenantId],
-      references: [vehicleIncidentsInApp.id],
-    }),
-    filesInApp: one(filesInApp, {
-      fields: [vehicleServiceRecordsInApp.tenantId],
-      references: [filesInApp.id],
-    }),
-    usersInApp_createdBy: one(usersInApp, {
-      fields: [vehicleServiceRecordsInApp.createdBy],
-      references: [usersInApp.id],
-      relationName: 'vehicleServiceRecordsInApp_createdBy_usersInApp_id',
-    }),
-    usersInApp_updatedBy: one(usersInApp, {
-      fields: [vehicleServiceRecordsInApp.updatedBy],
-      references: [usersInApp.id],
-      relationName: 'vehicleServiceRecordsInApp_updatedBy_usersInApp_id',
-    }),
-    resourceReservationsInApps: many(resourceReservationsInApp),
-  }),
-);
 
 export const vehicleIncidentsInAppRelations = relations(vehicleIncidentsInApp, ({ one, many }) => ({
-  vehicleServiceRecordsInApps: many(vehicleServiceRecordsInApp),
-  resourceReservationsInApps: many(resourceReservationsInApp),
-  disruptionsInApps: many(disruptionsInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [vehicleIncidentsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  vehiclesInApp: one(vehiclesInApp, {
-    fields: [vehicleIncidentsInApp.tenantId],
-    references: [vehiclesInApp.id],
-  }),
-  usersInApp_reportedBy: one(usersInApp, {
-    fields: [vehicleIncidentsInApp.reportedBy],
-    references: [usersInApp.id],
-    relationName: 'vehicleIncidentsInApp_reportedBy_usersInApp_id',
-  }),
-  lessonsInApp: one(lessonsInApp, {
-    fields: [vehicleIncidentsInApp.tenantId],
-    references: [lessonsInApp.id],
-  }),
   usersInApp_acknowledgedBy: one(usersInApp, {
     fields: [vehicleIncidentsInApp.acknowledgedBy],
     references: [usersInApp.id],
@@ -757,21 +671,138 @@ export const vehicleIncidentsInAppRelations = relations(vehicleIncidentsInApp, (
     references: [usersInApp.id],
     relationName: 'vehicleIncidentsInApp_createdBy_usersInApp_id',
   }),
+  lessonsInApp: one(lessonsInApp, {
+    fields: [vehicleIncidentsInApp.tenantId],
+    references: [lessonsInApp.tenantId],
+  }),
+  usersInApp_reportedBy: one(usersInApp, {
+    fields: [vehicleIncidentsInApp.reportedBy],
+    references: [usersInApp.id],
+    relationName: 'vehicleIncidentsInApp_reportedBy_usersInApp_id',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [vehicleIncidentsInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [vehicleIncidentsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'vehicleIncidentsInApp_updatedBy_usersInApp_id',
   }),
+  vehiclesInApp: one(vehiclesInApp, {
+    fields: [vehicleIncidentsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
+  vehicleServiceRecordsInApps: many(vehicleServiceRecordsInApp),
+  resourceReservationsInApps: many(resourceReservationsInApp),
+  disruptionsInApps: many(disruptionsInApp),
 }));
 
-export const fuelLogsInAppRelations = relations(fuelLogsInApp, ({ one }) => ({
+export const lessonsInAppRelations = relations(lessonsInApp, ({ one, many }) => ({
+  vehicleIncidentsInApps: many(vehicleIncidentsInApp),
+  trafficFinesInApps: many(trafficFinesInApp),
+  usersInApp_bookedBy: one(usersInApp, {
+    fields: [lessonsInApp.bookedBy],
+    references: [usersInApp.id],
+    relationName: 'lessonsInApp_bookedBy_usersInApp_id',
+  }),
+  usersInApp_cancelledBy: one(usersInApp, {
+    fields: [lessonsInApp.cancelledBy],
+    references: [usersInApp.id],
+    relationName: 'lessonsInApp_cancelledBy_usersInApp_id',
+  }),
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [lessonsInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'lessonsInApp_createdBy_usersInApp_id',
+  }),
+  enquiriesInApp: one(enquiriesInApp, {
+    fields: [lessonsInApp.tenantId],
+    references: [enquiriesInApp.tenantId],
+  }),
+  enrollmentsInApp: one(enrollmentsInApp, {
+    fields: [lessonsInApp.tenantId],
+    references: [enrollmentsInApp.tenantId],
+    relationName: 'lessonsInApp_tenantId_enrollmentsInApp_tenantId',
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [lessonsInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [lessonsInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  learnerAddressesInApp: one(learnerAddressesInApp, {
+    fields: [lessonsInApp.tenantId],
+    references: [learnerAddressesInApp.tenantId],
+  }),
+  rtoTestsInApp: one(rtoTestsInApp, {
+    fields: [lessonsInApp.tenantId],
+    references: [rtoTestsInApp.tenantId],
+  }),
   tenantsInApp: one(tenantsInApp, {
-    fields: [fuelLogsInApp.tenantId],
+    fields: [lessonsInApp.tenantId],
     references: [tenantsInApp.id],
   }),
+  usersInApp_updatedBy: one(usersInApp, {
+    fields: [lessonsInApp.updatedBy],
+    references: [usersInApp.id],
+    relationName: 'lessonsInApp_updatedBy_usersInApp_id',
+  }),
   vehiclesInApp: one(vehiclesInApp, {
-    fields: [fuelLogsInApp.tenantId],
-    references: [vehiclesInApp.id],
+    fields: [lessonsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
+  enrollmentsInApps: many(enrollmentsInApp, {
+    relationName: 'enrollmentsInApp_tenantId_lessonsInApp_tenantId',
+  }),
+  resourceReservationsInApps: many(resourceReservationsInApp),
+  lessonEventsInApps: many(lessonEventsInApp),
+  lessonReportsInApps: many(lessonReportsInApp),
+  invoiceLinesInApps: many(invoiceLinesInApp),
+  payrollEntryLinesInApps: many(payrollEntryLinesInApp),
+  disruptionImpactsInApps: many(disruptionImpactsInApp),
+}));
+
+export const vehicleServiceRecordsInAppRelations = relations(
+  vehicleServiceRecordsInApp,
+  ({ one, many }) => ({
+    filesInApp: one(filesInApp, {
+      fields: [vehicleServiceRecordsInApp.tenantId],
+      references: [filesInApp.tenantId],
+    }),
+    usersInApp_createdBy: one(usersInApp, {
+      fields: [vehicleServiceRecordsInApp.createdBy],
+      references: [usersInApp.id],
+      relationName: 'vehicleServiceRecordsInApp_createdBy_usersInApp_id',
+    }),
+    vehicleIncidentsInApp: one(vehicleIncidentsInApp, {
+      fields: [vehicleServiceRecordsInApp.tenantId],
+      references: [vehicleIncidentsInApp.tenantId],
+    }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [vehicleServiceRecordsInApp.tenantId],
+      references: [tenantsInApp.id],
+    }),
+    usersInApp_updatedBy: one(usersInApp, {
+      fields: [vehicleServiceRecordsInApp.updatedBy],
+      references: [usersInApp.id],
+      relationName: 'vehicleServiceRecordsInApp_updatedBy_usersInApp_id',
+    }),
+    vehiclesInApp: one(vehiclesInApp, {
+      fields: [vehicleServiceRecordsInApp.tenantId],
+      references: [vehiclesInApp.tenantId],
+    }),
+    resourceReservationsInApps: many(resourceReservationsInApp),
+  }),
+);
+
+export const fuelLogsInAppRelations = relations(fuelLogsInApp, ({ one }) => ({
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [fuelLogsInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'fuelLogsInApp_createdBy_usersInApp_id',
   }),
   usersInApp_filledBy: one(usersInApp, {
     fields: [fuelLogsInApp.filledBy],
@@ -780,59 +811,95 @@ export const fuelLogsInAppRelations = relations(fuelLogsInApp, ({ one }) => ({
   }),
   filesInApp: one(filesInApp, {
     fields: [fuelLogsInApp.tenantId],
-    references: [filesInApp.id],
+    references: [filesInApp.tenantId],
   }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [fuelLogsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'fuelLogsInApp_createdBy_usersInApp_id',
+  tenantsInApp: one(tenantsInApp, {
+    fields: [fuelLogsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [fuelLogsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'fuelLogsInApp_updatedBy_usersInApp_id',
   }),
+  vehiclesInApp: one(vehiclesInApp, {
+    fields: [fuelLogsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
+}));
+
+export const instructorLeavesInAppRelations = relations(instructorLeavesInApp, ({ one, many }) => ({
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [instructorLeavesInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'instructorLeavesInApp_createdBy_usersInApp_id',
+  }),
+  usersInApp_decidedBy: one(usersInApp, {
+    fields: [instructorLeavesInApp.decidedBy],
+    references: [usersInApp.id],
+    relationName: 'instructorLeavesInApp_decidedBy_usersInApp_id',
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [instructorLeavesInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  usersInApp_requestedBy: one(usersInApp, {
+    fields: [instructorLeavesInApp.requestedBy],
+    references: [usersInApp.id],
+    relationName: 'instructorLeavesInApp_requestedBy_usersInApp_id',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [instructorLeavesInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
+  usersInApp_updatedBy: one(usersInApp, {
+    fields: [instructorLeavesInApp.updatedBy],
+    references: [usersInApp.id],
+    relationName: 'instructorLeavesInApp_updatedBy_usersInApp_id',
+  }),
+  resourceReservationsInApps: many(resourceReservationsInApp),
+  disruptionsInApps: many(disruptionsInApp),
 }));
 
 export const enquiryActivitiesInAppRelations = relations(enquiryActivitiesInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [enquiryActivitiesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   enquiriesInApp: one(enquiriesInApp, {
     fields: [enquiryActivitiesInApp.tenantId],
-    references: [enquiriesInApp.id],
+    references: [enquiriesInApp.tenantId],
   }),
   usersInApp: one(usersInApp, {
     fields: [enquiryActivitiesInApp.performedBy],
     references: [usersInApp.id],
   }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [enquiryActivitiesInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
 }));
 
 export const enquiriesInAppRelations = relations(enquiriesInApp, ({ one, many }) => ({
   enquiryActivitiesInApps: many(enquiryActivitiesInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [enquiriesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  coursesInApp: one(coursesInApp, {
-    fields: [enquiriesInApp.tenantId],
-    references: [coursesInApp.id],
-  }),
   usersInApp_assignedTo: one(usersInApp, {
     fields: [enquiriesInApp.assignedTo],
     references: [usersInApp.id],
     relationName: 'enquiriesInApp_assignedTo_usersInApp_id',
   }),
-  learnersInApp: one(learnersInApp, {
-    fields: [enquiriesInApp.tenantId],
-    references: [learnersInApp.id],
-    relationName: 'enquiriesInApp_tenantId_learnersInApp_id',
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [enquiriesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'enquiriesInApp_createdBy_usersInApp_id',
+  }),
+  coursesInApp: one(coursesInApp, {
+    fields: [enquiriesInApp.tenantId],
+    references: [coursesInApp.tenantId],
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [enquiriesInApp.tenantId],
+    references: [learnersInApp.tenantId],
+    relationName: 'enquiriesInApp_tenantId_learnersInApp_tenantId',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [enquiriesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [enquiriesInApp.updatedBy],
@@ -840,7 +907,7 @@ export const enquiriesInAppRelations = relations(enquiriesInApp, ({ one, many })
     relationName: 'enquiriesInApp_updatedBy_usersInApp_id',
   }),
   learnersInApps: many(learnersInApp, {
-    relationName: 'learnersInApp_tenantId_enquiriesInApp_id',
+    relationName: 'learnersInApp_tenantId_enquiriesInApp_tenantId',
   }),
   lessonsInApps: many(lessonsInApp),
   enrollmentsInApps: many(enrollmentsInApp),
@@ -848,14 +915,14 @@ export const enquiriesInAppRelations = relations(enquiriesInApp, ({ one, many })
 
 export const coursesInAppRelations = relations(coursesInApp, ({ one, many }) => ({
   enquiriesInApps: many(enquiriesInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [coursesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [coursesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'coursesInApp_createdBy_usersInApp_id',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [coursesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [coursesInApp.updatedBy],
@@ -869,31 +936,31 @@ export const coursesInAppRelations = relations(coursesInApp, ({ one, many }) => 
 
 export const learnersInAppRelations = relations(learnersInApp, ({ one, many }) => ({
   enquiriesInApps: many(enquiriesInApp, {
-    relationName: 'enquiriesInApp_tenantId_learnersInApp_id',
-  }),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [learnersInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  usersInApp_userId: one(usersInApp, {
-    fields: [learnersInApp.userId],
-    references: [usersInApp.id],
-    relationName: 'learnersInApp_userId_usersInApp_id',
-  }),
-  enquiriesInApp: one(enquiriesInApp, {
-    fields: [learnersInApp.tenantId],
-    references: [enquiriesInApp.id],
-    relationName: 'learnersInApp_tenantId_enquiriesInApp_id',
+    relationName: 'enquiriesInApp_tenantId_learnersInApp_tenantId',
   }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [learnersInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'learnersInApp_createdBy_usersInApp_id',
   }),
+  enquiriesInApp: one(enquiriesInApp, {
+    fields: [learnersInApp.tenantId],
+    references: [enquiriesInApp.tenantId],
+    relationName: 'learnersInApp_tenantId_enquiriesInApp_tenantId',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [learnersInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [learnersInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'learnersInApp_updatedBy_usersInApp_id',
+  }),
+  usersInApp_userId: one(usersInApp, {
+    fields: [learnersInApp.userId],
+    references: [usersInApp.id],
+    relationName: 'learnersInApp_userId_usersInApp_id',
   }),
   trafficFinesInApps: many(trafficFinesInApp),
   learnerAddressesInApps: many(learnerAddressesInApp),
@@ -912,197 +979,130 @@ export const learnersInAppRelations = relations(learnersInApp, ({ one, many }) =
 }));
 
 export const vehicleUsageLogsInAppRelations = relations(vehicleUsageLogsInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [vehicleUsageLogsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  vehiclesInApp: one(vehiclesInApp, {
-    fields: [vehicleUsageLogsInApp.tenantId],
-    references: [vehiclesInApp.id],
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [vehicleUsageLogsInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'vehicleUsageLogsInApp_createdBy_usersInApp_id',
   }),
   usersInApp_driverUserId: one(usersInApp, {
     fields: [vehicleUsageLogsInApp.driverUserId],
     references: [usersInApp.id],
     relationName: 'vehicleUsageLogsInApp_driverUserId_usersInApp_id',
   }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [vehicleUsageLogsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'vehicleUsageLogsInApp_createdBy_usersInApp_id',
+  tenantsInApp: one(tenantsInApp, {
+    fields: [vehicleUsageLogsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [vehicleUsageLogsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'vehicleUsageLogsInApp_updatedBy_usersInApp_id',
   }),
+  vehiclesInApp: one(vehiclesInApp, {
+    fields: [vehicleUsageLogsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
   trafficFinesInApps: many(trafficFinesInApp),
 }));
 
 export const trafficFinesInAppRelations = relations(trafficFinesInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [trafficFinesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  vehiclesInApp: one(vehiclesInApp, {
-    fields: [trafficFinesInApp.tenantId],
-    references: [vehiclesInApp.id],
-  }),
-  lessonsInApp: one(lessonsInApp, {
-    fields: [trafficFinesInApp.tenantId],
-    references: [lessonsInApp.id],
-  }),
-  vehicleUsageLogsInApp: one(vehicleUsageLogsInApp, {
-    fields: [trafficFinesInApp.tenantId],
-    references: [vehicleUsageLogsInApp.id],
-  }),
   instructorsInApp: one(instructorsInApp, {
     fields: [trafficFinesInApp.tenantId],
-    references: [instructorsInApp.id],
+    references: [instructorsInApp.tenantId],
   }),
   learnersInApp: one(learnersInApp, {
     fields: [trafficFinesInApp.tenantId],
-    references: [learnersInApp.id],
+    references: [learnersInApp.tenantId],
   }),
   usersInApp_attributedUserId: one(usersInApp, {
     fields: [trafficFinesInApp.attributedUserId],
     references: [usersInApp.id],
     relationName: 'trafficFinesInApp_attributedUserId_usersInApp_id',
   }),
-  invoiceLinesInApp: one(invoiceLinesInApp, {
-    fields: [trafficFinesInApp.tenantId],
-    references: [invoiceLinesInApp.id],
-    relationName: 'trafficFinesInApp_tenantId_invoiceLinesInApp_id',
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [trafficFinesInApp.tenantId],
-    references: [filesInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [trafficFinesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'trafficFinesInApp_createdBy_usersInApp_id',
+  }),
+  filesInApp: one(filesInApp, {
+    fields: [trafficFinesInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
+  lessonsInApp: one(lessonsInApp, {
+    fields: [trafficFinesInApp.tenantId],
+    references: [lessonsInApp.tenantId],
+  }),
+  invoiceLinesInApp: one(invoiceLinesInApp, {
+    fields: [trafficFinesInApp.tenantId],
+    references: [invoiceLinesInApp.tenantId],
+    relationName: 'trafficFinesInApp_tenantId_invoiceLinesInApp_tenantId',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [trafficFinesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [trafficFinesInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'trafficFinesInApp_updatedBy_usersInApp_id',
   }),
-  invoiceLinesInApps: many(invoiceLinesInApp, {
-    relationName: 'invoiceLinesInApp_tenantId_trafficFinesInApp_id',
-  }),
-}));
-
-export const lessonsInAppRelations = relations(lessonsInApp, ({ one, many }) => ({
-  trafficFinesInApps: many(trafficFinesInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [learnersInApp.id],
-  }),
-  enrollmentsInApp: one(enrollmentsInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [enrollmentsInApp.id],
-    relationName: 'lessonsInApp_tenantId_enrollmentsInApp_id',
-  }),
-  enquiriesInApp: one(enquiriesInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [enquiriesInApp.id],
-  }),
-  rtoTestsInApp: one(rtoTestsInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [rtoTestsInApp.id],
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [instructorsInApp.id],
+  vehicleUsageLogsInApp: one(vehicleUsageLogsInApp, {
+    fields: [trafficFinesInApp.tenantId],
+    references: [vehicleUsageLogsInApp.tenantId],
   }),
   vehiclesInApp: one(vehiclesInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [vehiclesInApp.id],
+    fields: [trafficFinesInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
   }),
-  learnerAddressesInApp: one(learnerAddressesInApp, {
-    fields: [lessonsInApp.tenantId],
-    references: [learnerAddressesInApp.id],
+  invoiceLinesInApps: many(invoiceLinesInApp, {
+    relationName: 'invoiceLinesInApp_tenantId_trafficFinesInApp_tenantId',
   }),
-  usersInApp_bookedBy: one(usersInApp, {
-    fields: [lessonsInApp.bookedBy],
-    references: [usersInApp.id],
-    relationName: 'lessonsInApp_bookedBy_usersInApp_id',
-  }),
-  usersInApp_cancelledBy: one(usersInApp, {
-    fields: [lessonsInApp.cancelledBy],
-    references: [usersInApp.id],
-    relationName: 'lessonsInApp_cancelledBy_usersInApp_id',
-  }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [lessonsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'lessonsInApp_createdBy_usersInApp_id',
-  }),
-  usersInApp_updatedBy: one(usersInApp, {
-    fields: [lessonsInApp.updatedBy],
-    references: [usersInApp.id],
-    relationName: 'lessonsInApp_updatedBy_usersInApp_id',
-  }),
-  enrollmentsInApps: many(enrollmentsInApp, {
-    relationName: 'enrollmentsInApp_tenantId_lessonsInApp_id',
-  }),
-  resourceReservationsInApps: many(resourceReservationsInApp),
-  lessonEventsInApps: many(lessonEventsInApp),
-  lessonReportsInApps: many(lessonReportsInApp),
-  invoiceLinesInApps: many(invoiceLinesInApp),
-  payrollEntryLinesInApps: many(payrollEntryLinesInApp),
-  vehicleIncidentsInApps: many(vehicleIncidentsInApp),
-  disruptionImpactsInApps: many(disruptionImpactsInApp),
 }));
 
 export const invoiceLinesInAppRelations = relations(invoiceLinesInApp, ({ one, many }) => ({
   trafficFinesInApps: many(trafficFinesInApp, {
-    relationName: 'trafficFinesInApp_tenantId_invoiceLinesInApp_id',
+    relationName: 'trafficFinesInApp_tenantId_invoiceLinesInApp_tenantId',
+  }),
+  enrollmentsInApp: one(enrollmentsInApp, {
+    fields: [invoiceLinesInApp.tenantId],
+    references: [enrollmentsInApp.tenantId],
+  }),
+  invoicesInApp: one(invoicesInApp, {
+    fields: [invoiceLinesInApp.tenantId],
+    references: [invoicesInApp.tenantId],
+  }),
+  lessonsInApp: one(lessonsInApp, {
+    fields: [invoiceLinesInApp.tenantId],
+    references: [lessonsInApp.tenantId],
+  }),
+  licenceJourneysInApp: one(licenceJourneysInApp, {
+    fields: [invoiceLinesInApp.tenantId],
+    references: [licenceJourneysInApp.tenantId],
   }),
   tenantsInApp: one(tenantsInApp, {
     fields: [invoiceLinesInApp.tenantId],
     references: [tenantsInApp.id],
   }),
-  invoicesInApp: one(invoicesInApp, {
-    fields: [invoiceLinesInApp.tenantId],
-    references: [invoicesInApp.id],
-  }),
-  enrollmentsInApp: one(enrollmentsInApp, {
-    fields: [invoiceLinesInApp.tenantId],
-    references: [enrollmentsInApp.id],
-  }),
-  lessonsInApp: one(lessonsInApp, {
-    fields: [invoiceLinesInApp.tenantId],
-    references: [lessonsInApp.id],
-  }),
-  licenceJourneysInApp: one(licenceJourneysInApp, {
-    fields: [invoiceLinesInApp.tenantId],
-    references: [licenceJourneysInApp.id],
-  }),
   trafficFinesInApp: one(trafficFinesInApp, {
     fields: [invoiceLinesInApp.tenantId],
-    references: [trafficFinesInApp.id],
-    relationName: 'invoiceLinesInApp_tenantId_trafficFinesInApp_id',
+    references: [trafficFinesInApp.tenantId],
+    relationName: 'invoiceLinesInApp_tenantId_trafficFinesInApp_tenantId',
   }),
 }));
 
 export const learnerAddressesInAppRelations = relations(learnerAddressesInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [learnerAddressesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [learnerAddressesInApp.tenantId],
-    references: [learnersInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [learnerAddressesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'learnerAddressesInApp_createdBy_usersInApp_id',
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [learnerAddressesInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [learnerAddressesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [learnerAddressesInApp.updatedBy],
@@ -1114,24 +1114,24 @@ export const learnerAddressesInAppRelations = relations(learnerAddressesInApp, (
 }));
 
 export const guardiansInAppRelations = relations(guardiansInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [guardiansInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  usersInApp_userId: one(usersInApp, {
-    fields: [guardiansInApp.userId],
-    references: [usersInApp.id],
-    relationName: 'guardiansInApp_userId_usersInApp_id',
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [guardiansInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'guardiansInApp_createdBy_usersInApp_id',
   }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [guardiansInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [guardiansInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'guardiansInApp_updatedBy_usersInApp_id',
+  }),
+  usersInApp_userId: one(usersInApp, {
+    fields: [guardiansInApp.userId],
+    references: [usersInApp.id],
+    relationName: 'guardiansInApp_userId_usersInApp_id',
   }),
   enrollmentAgreementsInApps: many(enrollmentAgreementsInApp),
   paymentsInApps: many(paymentsInApp),
@@ -1139,60 +1139,60 @@ export const guardiansInAppRelations = relations(guardiansInApp, ({ one, many })
 }));
 
 export const learnerDocumentsInAppRelations = relations(learnerDocumentsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [learnerDocumentsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [learnerDocumentsInApp.tenantId],
-    references: [learnersInApp.id],
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [learnerDocumentsInApp.tenantId],
-    references: [filesInApp.id],
-  }),
-  usersInApp_verifiedBy: one(usersInApp, {
-    fields: [learnerDocumentsInApp.verifiedBy],
-    references: [usersInApp.id],
-    relationName: 'learnerDocumentsInApp_verifiedBy_usersInApp_id',
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [learnerDocumentsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'learnerDocumentsInApp_createdBy_usersInApp_id',
+  }),
+  filesInApp: one(filesInApp, {
+    fields: [learnerDocumentsInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [learnerDocumentsInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [learnerDocumentsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [learnerDocumentsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'learnerDocumentsInApp_updatedBy_usersInApp_id',
   }),
+  usersInApp_verifiedBy: one(usersInApp, {
+    fields: [learnerDocumentsInApp.verifiedBy],
+    references: [usersInApp.id],
+    relationName: 'learnerDocumentsInApp_verifiedBy_usersInApp_id',
+  }),
 }));
 
 export const coursePriceHistoryInAppRelations = relations(coursePriceHistoryInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [coursePriceHistoryInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  coursesInApp: one(coursesInApp, {
-    fields: [coursePriceHistoryInApp.tenantId],
-    references: [coursesInApp.id],
-  }),
   usersInApp: one(usersInApp, {
     fields: [coursePriceHistoryInApp.changedBy],
     references: [usersInApp.id],
+  }),
+  coursesInApp: one(coursesInApp, {
+    fields: [coursePriceHistoryInApp.tenantId],
+    references: [coursesInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [coursePriceHistoryInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
 }));
 
 export const enrollmentEntitlementsInAppRelations = relations(
   enrollmentEntitlementsInApp,
   ({ one }) => ({
+    enrollmentsInApp: one(enrollmentsInApp, {
+      fields: [enrollmentEntitlementsInApp.tenantId],
+      references: [enrollmentsInApp.tenantId],
+    }),
     tenantsInApp: one(tenantsInApp, {
       fields: [enrollmentEntitlementsInApp.tenantId],
       references: [tenantsInApp.id],
-    }),
-    enrollmentsInApp: one(enrollmentsInApp, {
-      fields: [enrollmentEntitlementsInApp.tenantId],
-      references: [enrollmentsInApp.id],
     }),
   }),
 );
@@ -1202,45 +1202,45 @@ export const enrollmentsInAppRelations = relations(enrollmentsInApp, ({ one, man
   enrollmentAgreementsInApps: many(enrollmentAgreementsInApp),
   enrollmentInstallmentsInApps: many(enrollmentInstallmentsInApp),
   lessonsInApps: many(lessonsInApp, {
-    relationName: 'lessonsInApp_tenantId_enrollmentsInApp_id',
-  }),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [learnersInApp.id],
+    relationName: 'lessonsInApp_tenantId_enrollmentsInApp_tenantId',
   }),
   coursesInApp: one(coursesInApp, {
     fields: [enrollmentsInApp.tenantId],
-    references: [coursesInApp.id],
-  }),
-  enquiriesInApp: one(enquiriesInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [enquiriesInApp.id],
-  }),
-  lessonsInApp: one(lessonsInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [lessonsInApp.id],
-    relationName: 'enrollmentsInApp_tenantId_lessonsInApp_id',
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [instructorsInApp.id],
-  }),
-  vehiclesInApp: one(vehiclesInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [vehiclesInApp.id],
-  }),
-  learnerAddressesInApp: one(learnerAddressesInApp, {
-    fields: [enrollmentsInApp.tenantId],
-    references: [learnerAddressesInApp.id],
+    references: [coursesInApp.tenantId],
   }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [enrollmentsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'enrollmentsInApp_createdBy_usersInApp_id',
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  learnerAddressesInApp: one(learnerAddressesInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [learnerAddressesInApp.tenantId],
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  vehiclesInApp: one(vehiclesInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
+  enquiriesInApp: one(enquiriesInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [enquiriesInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
+  lessonsInApp: one(lessonsInApp, {
+    fields: [enrollmentsInApp.tenantId],
+    references: [lessonsInApp.tenantId],
+    relationName: 'enrollmentsInApp_tenantId_lessonsInApp_tenantId',
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [enrollmentsInApp.updatedBy],
@@ -1257,32 +1257,32 @@ export const enrollmentsInAppRelations = relations(enrollmentsInApp, ({ one, man
 export const enrollmentAgreementsInAppRelations = relations(
   enrollmentAgreementsInApp,
   ({ one }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [enrollmentAgreementsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
-    enrollmentsInApp: one(enrollmentsInApp, {
-      fields: [enrollmentAgreementsInApp.tenantId],
-      references: [enrollmentsInApp.id],
-    }),
-    guardiansInApp: one(guardiansInApp, {
-      fields: [enrollmentAgreementsInApp.tenantId],
-      references: [guardiansInApp.id],
-    }),
-    filesInApp_tenantId: one(filesInApp, {
-      fields: [enrollmentAgreementsInApp.tenantId],
-      references: [filesInApp.id],
-      relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_id',
-    }),
-    filesInApp_tenantId: one(filesInApp, {
-      fields: [enrollmentAgreementsInApp.tenantId],
-      references: [filesInApp.id],
-      relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_id',
-    }),
     usersInApp_createdBy: one(usersInApp, {
       fields: [enrollmentAgreementsInApp.createdBy],
       references: [usersInApp.id],
       relationName: 'enrollmentAgreementsInApp_createdBy_usersInApp_id',
+    }),
+    enrollmentsInApp: one(enrollmentsInApp, {
+      fields: [enrollmentAgreementsInApp.tenantId],
+      references: [enrollmentsInApp.tenantId],
+    }),
+    guardiansInApp: one(guardiansInApp, {
+      fields: [enrollmentAgreementsInApp.tenantId],
+      references: [guardiansInApp.tenantId],
+    }),
+    filesInApp_tenantId: one(filesInApp, {
+      fields: [enrollmentAgreementsInApp.tenantId],
+      references: [filesInApp.tenantId],
+      relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_tenantId',
+    }),
+    filesInApp_tenantId: one(filesInApp, {
+      fields: [enrollmentAgreementsInApp.tenantId],
+      references: [filesInApp.tenantId],
+      relationName: 'enrollmentAgreementsInApp_tenantId_filesInApp_tenantId',
+    }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [enrollmentAgreementsInApp.tenantId],
+      references: [tenantsInApp.id],
     }),
     usersInApp_updatedBy: one(usersInApp, {
       fields: [enrollmentAgreementsInApp.updatedBy],
@@ -1295,22 +1295,22 @@ export const enrollmentAgreementsInAppRelations = relations(
 export const enrollmentInstallmentsInAppRelations = relations(
   enrollmentInstallmentsInApp,
   ({ one }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [enrollmentInstallmentsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
-    enrollmentsInApp: one(enrollmentsInApp, {
-      fields: [enrollmentInstallmentsInApp.tenantId],
-      references: [enrollmentsInApp.id],
-    }),
-    invoicesInApp: one(invoicesInApp, {
-      fields: [enrollmentInstallmentsInApp.tenantId],
-      references: [invoicesInApp.id],
-    }),
     usersInApp_createdBy: one(usersInApp, {
       fields: [enrollmentInstallmentsInApp.createdBy],
       references: [usersInApp.id],
       relationName: 'enrollmentInstallmentsInApp_createdBy_usersInApp_id',
+    }),
+    enrollmentsInApp: one(enrollmentsInApp, {
+      fields: [enrollmentInstallmentsInApp.tenantId],
+      references: [enrollmentsInApp.tenantId],
+    }),
+    invoicesInApp: one(invoicesInApp, {
+      fields: [enrollmentInstallmentsInApp.tenantId],
+      references: [invoicesInApp.tenantId],
+    }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [enrollmentInstallmentsInApp.tenantId],
+      references: [tenantsInApp.id],
     }),
     usersInApp_updatedBy: one(usersInApp, {
       fields: [enrollmentInstallmentsInApp.updatedBy],
@@ -1322,135 +1322,135 @@ export const enrollmentInstallmentsInAppRelations = relations(
 
 export const invoicesInAppRelations = relations(invoicesInApp, ({ one, many }) => ({
   enrollmentInstallmentsInApps: many(enrollmentInstallmentsInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [invoicesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [invoicesInApp.tenantId],
-    references: [learnersInApp.id],
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [invoicesInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'invoicesInApp_createdBy_usersInApp_id',
   }),
   enrollmentsInApp: one(enrollmentsInApp, {
     fields: [invoicesInApp.tenantId],
-    references: [enrollmentsInApp.id],
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [invoicesInApp.tenantId],
-    references: [filesInApp.id],
+    references: [enrollmentsInApp.tenantId],
   }),
   usersInApp_issuedBy: one(usersInApp, {
     fields: [invoicesInApp.issuedBy],
     references: [usersInApp.id],
     relationName: 'invoicesInApp_issuedBy_usersInApp_id',
   }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [invoicesInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'invoicesInApp_createdBy_usersInApp_id',
+  learnersInApp: one(learnersInApp, {
+    fields: [invoicesInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  filesInApp: one(filesInApp, {
+    fields: [invoicesInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [invoicesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [invoicesInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'invoicesInApp_updatedBy_usersInApp_id',
   }),
-  invoiceLinesInApps: many(invoiceLinesInApp),
   paymentAllocationsInApps: many(paymentAllocationsInApp),
   creditNotesInApps: many(creditNotesInApp),
+  invoiceLinesInApps: many(invoiceLinesInApp),
 }));
 
 export const rtoTestsInAppRelations = relations(rtoTestsInApp, ({ one, many }) => ({
   lessonsInApps: many(lessonsInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [rtoTestsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  licenceJourneysInApp: one(licenceJourneysInApp, {
-    fields: [rtoTestsInApp.tenantId],
-    references: [licenceJourneysInApp.id],
-  }),
-  vehiclesInApp: one(vehiclesInApp, {
-    fields: [rtoTestsInApp.tenantId],
-    references: [vehiclesInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [rtoTestsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'rtoTestsInApp_createdBy_usersInApp_id',
+  }),
+  licenceJourneysInApp: one(licenceJourneysInApp, {
+    fields: [rtoTestsInApp.tenantId],
+    references: [licenceJourneysInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [rtoTestsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [rtoTestsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'rtoTestsInApp_updatedBy_usersInApp_id',
   }),
+  vehiclesInApp: one(vehiclesInApp, {
+    fields: [rtoTestsInApp.tenantId],
+    references: [vehiclesInApp.tenantId],
+  }),
 }));
 
 export const courseComponentsInAppRelations = relations(courseComponentsInApp, ({ one }) => ({
+  coursesInApp: one(coursesInApp, {
+    fields: [courseComponentsInApp.tenantId],
+    references: [coursesInApp.tenantId],
+  }),
   tenantsInApp: one(tenantsInApp, {
     fields: [courseComponentsInApp.tenantId],
     references: [tenantsInApp.id],
-  }),
-  coursesInApp: one(coursesInApp, {
-    fields: [courseComponentsInApp.tenantId],
-    references: [coursesInApp.id],
   }),
 }));
 
 export const resourceReservationsInAppRelations = relations(
   resourceReservationsInApp,
   ({ one }) => ({
+    classSessionsInApp: one(classSessionsInApp, {
+      fields: [resourceReservationsInApp.tenantId],
+      references: [classSessionsInApp.tenantId],
+    }),
+    instructorsInApp: one(instructorsInApp, {
+      fields: [resourceReservationsInApp.tenantId],
+      references: [instructorsInApp.tenantId],
+    }),
+    instructorLeavesInApp: one(instructorLeavesInApp, {
+      fields: [resourceReservationsInApp.tenantId],
+      references: [instructorLeavesInApp.tenantId],
+    }),
+    learnersInApp: one(learnersInApp, {
+      fields: [resourceReservationsInApp.tenantId],
+      references: [learnersInApp.tenantId],
+    }),
+    lessonsInApp: one(lessonsInApp, {
+      fields: [resourceReservationsInApp.tenantId],
+      references: [lessonsInApp.tenantId],
+    }),
     tenantsInApp: one(tenantsInApp, {
       fields: [resourceReservationsInApp.tenantId],
       references: [tenantsInApp.id],
     }),
-    instructorsInApp: one(instructorsInApp, {
-      fields: [resourceReservationsInApp.tenantId],
-      references: [instructorsInApp.id],
-    }),
     vehiclesInApp: one(vehiclesInApp, {
       fields: [resourceReservationsInApp.tenantId],
-      references: [vehiclesInApp.id],
-    }),
-    learnersInApp: one(learnersInApp, {
-      fields: [resourceReservationsInApp.tenantId],
-      references: [learnersInApp.id],
-    }),
-    lessonsInApp: one(lessonsInApp, {
-      fields: [resourceReservationsInApp.tenantId],
-      references: [lessonsInApp.id],
-    }),
-    classSessionsInApp: one(classSessionsInApp, {
-      fields: [resourceReservationsInApp.tenantId],
-      references: [classSessionsInApp.id],
-    }),
-    instructorLeavesInApp: one(instructorLeavesInApp, {
-      fields: [resourceReservationsInApp.tenantId],
-      references: [instructorLeavesInApp.id],
-    }),
-    vehicleServiceRecordsInApp: one(vehicleServiceRecordsInApp, {
-      fields: [resourceReservationsInApp.tenantId],
-      references: [vehicleServiceRecordsInApp.id],
+      references: [vehiclesInApp.tenantId],
     }),
     vehicleIncidentsInApp: one(vehicleIncidentsInApp, {
       fields: [resourceReservationsInApp.tenantId],
-      references: [vehicleIncidentsInApp.id],
+      references: [vehicleIncidentsInApp.tenantId],
+    }),
+    vehicleServiceRecordsInApp: one(vehicleServiceRecordsInApp, {
+      fields: [resourceReservationsInApp.tenantId],
+      references: [vehicleServiceRecordsInApp.tenantId],
     }),
   }),
 );
 
 export const classSessionsInAppRelations = relations(classSessionsInApp, ({ one, many }) => ({
   resourceReservationsInApps: many(resourceReservationsInApp),
-  tenantsInApp: one(tenantsInApp, {
-    fields: [classSessionsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [classSessionsInApp.tenantId],
-    references: [instructorsInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [classSessionsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'classSessionsInApp_createdBy_usersInApp_id',
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [classSessionsInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [classSessionsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [classSessionsInApp.updatedBy],
@@ -1462,42 +1462,42 @@ export const classSessionsInAppRelations = relations(classSessionsInApp, ({ one,
 }));
 
 export const lessonEventsInAppRelations = relations(lessonEventsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [lessonEventsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  lessonsInApp: one(lessonsInApp, {
-    fields: [lessonEventsInApp.tenantId],
-    references: [lessonsInApp.id],
-  }),
   usersInApp: one(usersInApp, {
     fields: [lessonEventsInApp.actorUserId],
     references: [usersInApp.id],
   }),
+  lessonsInApp: one(lessonsInApp, {
+    fields: [lessonEventsInApp.tenantId],
+    references: [lessonsInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [lessonEventsInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
 }));
 
 export const disruptionsInAppRelations = relations(disruptionsInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [disruptionsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  instructorLeavesInApp: one(instructorLeavesInApp, {
-    fields: [disruptionsInApp.tenantId],
-    references: [instructorLeavesInApp.id],
-  }),
-  vehicleIncidentsInApp: one(vehicleIncidentsInApp, {
-    fields: [disruptionsInApp.tenantId],
-    references: [vehicleIncidentsInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [disruptionsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'disruptionsInApp_createdBy_usersInApp_id',
   }),
+  instructorLeavesInApp: one(instructorLeavesInApp, {
+    fields: [disruptionsInApp.tenantId],
+    references: [instructorLeavesInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [disruptionsInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [disruptionsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'disruptionsInApp_updatedBy_usersInApp_id',
+  }),
+  vehicleIncidentsInApp: one(vehicleIncidentsInApp, {
+    fields: [disruptionsInApp.tenantId],
+    references: [vehicleIncidentsInApp.tenantId],
   }),
   disruptionImpactsInApps: many(disruptionImpactsInApp),
 }));
@@ -1511,22 +1511,22 @@ export const skillsInAppRelations = relations(skillsInApp, ({ one, many }) => ({
 }));
 
 export const lessonReportsInAppRelations = relations(lessonReportsInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [lessonReportsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  lessonsInApp: one(lessonsInApp, {
-    fields: [lessonReportsInApp.tenantId],
-    references: [lessonsInApp.id],
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [lessonReportsInApp.tenantId],
-    references: [instructorsInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [lessonReportsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'lessonReportsInApp_createdBy_usersInApp_id',
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [lessonReportsInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  lessonsInApp: one(lessonsInApp, {
+    fields: [lessonReportsInApp.tenantId],
+    references: [lessonsInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [lessonReportsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [lessonReportsInApp.updatedBy],
@@ -1537,18 +1537,18 @@ export const lessonReportsInAppRelations = relations(lessonReportsInApp, ({ one,
 }));
 
 export const questionsInAppRelations = relations(questionsInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [questionsInApp.tenantId],
-    references: [tenantsInApp.id],
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [questionsInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'questionsInApp_createdBy_usersInApp_id',
   }),
   filesInApp: one(filesInApp, {
     fields: [questionsInApp.imageFileId],
     references: [filesInApp.id],
   }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [questionsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'questionsInApp_createdBy_usersInApp_id',
+  tenantsInApp: one(tenantsInApp, {
+    fields: [questionsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [questionsInApp.updatedBy],
@@ -1560,46 +1560,46 @@ export const questionsInAppRelations = relations(questionsInApp, ({ one, many })
 }));
 
 export const questionOptionsInAppRelations = relations(questionOptionsInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [questionOptionsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   questionsInApp: one(questionsInApp, {
     fields: [questionOptionsInApp.questionId],
     references: [questionsInApp.id],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [questionOptionsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   practiceAttemptAnswersInApps: many(practiceAttemptAnswersInApp),
 }));
 
 export const practiceAttemptsInAppRelations = relations(practiceAttemptsInApp, ({ one, many }) => ({
+  learnersInApp: one(learnersInApp, {
+    fields: [practiceAttemptsInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
   tenantsInApp: one(tenantsInApp, {
     fields: [practiceAttemptsInApp.tenantId],
     references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [practiceAttemptsInApp.tenantId],
-    references: [learnersInApp.id],
   }),
   practiceAttemptAnswersInApps: many(practiceAttemptAnswersInApp),
 }));
 
 export const licencesInAppRelations = relations(licencesInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [licencesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [licencesInApp.tenantId],
-    references: [learnersInApp.id],
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [licencesInApp.tenantId],
-    references: [filesInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [licencesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'licencesInApp_createdBy_usersInApp_id',
+  }),
+  filesInApp: one(filesInApp, {
+    fields: [licencesInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [licencesInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [licencesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [licencesInApp.updatedBy],
@@ -1607,36 +1607,14 @@ export const licencesInAppRelations = relations(licencesInApp, ({ one, many }) =
     relationName: 'licencesInApp_updatedBy_usersInApp_id',
   }),
   licenceJourneysInApps_tenantId: many(licenceJourneysInApp, {
-    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_id',
+    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_tenantId',
   }),
   licenceJourneysInApps_tenantId: many(licenceJourneysInApp, {
-    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_id',
+    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_tenantId',
   }),
 }));
 
 export const licenceJourneysInAppRelations = relations(licenceJourneysInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [licenceJourneysInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [licenceJourneysInApp.tenantId],
-    references: [learnersInApp.id],
-  }),
-  enrollmentsInApp: one(enrollmentsInApp, {
-    fields: [licenceJourneysInApp.tenantId],
-    references: [enrollmentsInApp.id],
-  }),
-  licencesInApp_tenantId: one(licencesInApp, {
-    fields: [licenceJourneysInApp.tenantId],
-    references: [licencesInApp.id],
-    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_id',
-  }),
-  licencesInApp_tenantId: one(licencesInApp, {
-    fields: [licenceJourneysInApp.tenantId],
-    references: [licencesInApp.id],
-    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_id',
-  }),
   usersInApp_assignedStaffId: one(usersInApp, {
     fields: [licenceJourneysInApp.assignedStaffId],
     references: [usersInApp.id],
@@ -1646,6 +1624,28 @@ export const licenceJourneysInAppRelations = relations(licenceJourneysInApp, ({ 
     fields: [licenceJourneysInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'licenceJourneysInApp_createdBy_usersInApp_id',
+  }),
+  licencesInApp_tenantId: one(licencesInApp, {
+    fields: [licenceJourneysInApp.tenantId],
+    references: [licencesInApp.tenantId],
+    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_tenantId',
+  }),
+  enrollmentsInApp: one(enrollmentsInApp, {
+    fields: [licenceJourneysInApp.tenantId],
+    references: [enrollmentsInApp.tenantId],
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [licenceJourneysInApp.tenantId],
+    references: [learnersInApp.tenantId],
+  }),
+  licencesInApp_tenantId: one(licencesInApp, {
+    fields: [licenceJourneysInApp.tenantId],
+    references: [licencesInApp.tenantId],
+    relationName: 'licenceJourneysInApp_tenantId_licencesInApp_tenantId',
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [licenceJourneysInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [licenceJourneysInApp.updatedBy],
@@ -1660,80 +1660,76 @@ export const licenceJourneysInAppRelations = relations(licenceJourneysInApp, ({ 
 export const licenceJourneyEventsInAppRelations = relations(
   licenceJourneyEventsInApp,
   ({ one }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [licenceJourneyEventsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
-    licenceJourneysInApp: one(licenceJourneysInApp, {
-      fields: [licenceJourneyEventsInApp.tenantId],
-      references: [licenceJourneysInApp.id],
-    }),
     usersInApp: one(usersInApp, {
       fields: [licenceJourneyEventsInApp.changedBy],
       references: [usersInApp.id],
     }),
+    licenceJourneysInApp: one(licenceJourneysInApp, {
+      fields: [licenceJourneyEventsInApp.tenantId],
+      references: [licenceJourneysInApp.tenantId],
+    }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [licenceJourneyEventsInApp.tenantId],
+      references: [tenantsInApp.id],
+    }),
   }),
 );
 
-export const paymentsInAppRelations = relations(paymentsInApp, ({ one, many }) => ({
+export const paymentAllocationsInAppRelations = relations(paymentAllocationsInApp, ({ one }) => ({
+  usersInApp: one(usersInApp, {
+    fields: [paymentAllocationsInApp.createdBy],
+    references: [usersInApp.id],
+  }),
+  invoicesInApp: one(invoicesInApp, {
+    fields: [paymentAllocationsInApp.tenantId],
+    references: [invoicesInApp.tenantId],
+  }),
+  paymentsInApp: one(paymentsInApp, {
+    fields: [paymentAllocationsInApp.tenantId],
+    references: [paymentsInApp.tenantId],
+  }),
   tenantsInApp: one(tenantsInApp, {
-    fields: [paymentsInApp.tenantId],
+    fields: [paymentAllocationsInApp.tenantId],
     references: [tenantsInApp.id],
+  }),
+}));
+
+export const paymentsInAppRelations = relations(paymentsInApp, ({ one, many }) => ({
+  paymentAllocationsInApps: many(paymentAllocationsInApp),
+  refundsInApps: many(refundsInApp),
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [paymentsInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'paymentsInApp_createdBy_usersInApp_id',
   }),
   learnersInApp: one(learnersInApp, {
     fields: [paymentsInApp.tenantId],
-    references: [learnersInApp.id],
+    references: [learnersInApp.tenantId],
   }),
   guardiansInApp: one(guardiansInApp, {
     fields: [paymentsInApp.tenantId],
-    references: [guardiansInApp.id],
+    references: [guardiansInApp.tenantId],
   }),
   usersInApp_receivedBy: one(usersInApp, {
     fields: [paymentsInApp.receivedBy],
     references: [usersInApp.id],
     relationName: 'paymentsInApp_receivedBy_usersInApp_id',
   }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [paymentsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'paymentsInApp_createdBy_usersInApp_id',
+  tenantsInApp: one(tenantsInApp, {
+    fields: [paymentsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [paymentsInApp.updatedBy],
     references: [usersInApp.id],
     relationName: 'paymentsInApp_updatedBy_usersInApp_id',
   }),
-  paymentAllocationsInApps: many(paymentAllocationsInApp),
-  refundsInApps: many(refundsInApp),
-}));
-
-export const paymentAllocationsInAppRelations = relations(paymentAllocationsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [paymentAllocationsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  paymentsInApp: one(paymentsInApp, {
-    fields: [paymentAllocationsInApp.tenantId],
-    references: [paymentsInApp.id],
-  }),
-  invoicesInApp: one(invoicesInApp, {
-    fields: [paymentAllocationsInApp.tenantId],
-    references: [invoicesInApp.id],
-  }),
-  usersInApp: one(usersInApp, {
-    fields: [paymentAllocationsInApp.createdBy],
-    references: [usersInApp.id],
-  }),
 }));
 
 export const creditNotesInAppRelations = relations(creditNotesInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [creditNotesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   invoicesInApp: one(invoicesInApp, {
     fields: [creditNotesInApp.tenantId],
-    references: [invoicesInApp.id],
+    references: [invoicesInApp.tenantId],
   }),
   usersInApp: one(usersInApp, {
     fields: [creditNotesInApp.issuedBy],
@@ -1741,44 +1737,48 @@ export const creditNotesInAppRelations = relations(creditNotesInApp, ({ one, man
   }),
   filesInApp: one(filesInApp, {
     fields: [creditNotesInApp.tenantId],
-    references: [filesInApp.id],
+    references: [filesInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [creditNotesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   refundsInApps: many(refundsInApp),
 }));
 
 export const refundsInAppRelations = relations(refundsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
+  creditNotesInApp: one(creditNotesInApp, {
     fields: [refundsInApp.tenantId],
-    references: [tenantsInApp.id],
+    references: [creditNotesInApp.tenantId],
   }),
   paymentsInApp: one(paymentsInApp, {
     fields: [refundsInApp.tenantId],
-    references: [paymentsInApp.id],
-  }),
-  creditNotesInApp: one(creditNotesInApp, {
-    fields: [refundsInApp.tenantId],
-    references: [creditNotesInApp.id],
+    references: [paymentsInApp.tenantId],
   }),
   usersInApp: one(usersInApp, {
     fields: [refundsInApp.processedBy],
     references: [usersInApp.id],
   }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [refundsInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
 }));
 
 export const payrollPeriodsInAppRelations = relations(payrollPeriodsInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [payrollPeriodsInApp.tenantId],
-    references: [tenantsInApp.id],
+  usersInApp_createdBy: one(usersInApp, {
+    fields: [payrollPeriodsInApp.createdBy],
+    references: [usersInApp.id],
+    relationName: 'payrollPeriodsInApp_createdBy_usersInApp_id',
   }),
   usersInApp_finalizedBy: one(usersInApp, {
     fields: [payrollPeriodsInApp.finalizedBy],
     references: [usersInApp.id],
     relationName: 'payrollPeriodsInApp_finalizedBy_usersInApp_id',
   }),
-  usersInApp_createdBy: one(usersInApp, {
-    fields: [payrollPeriodsInApp.createdBy],
-    references: [usersInApp.id],
-    relationName: 'payrollPeriodsInApp_createdBy_usersInApp_id',
+  tenantsInApp: one(tenantsInApp, {
+    fields: [payrollPeriodsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [payrollPeriodsInApp.updatedBy],
@@ -1789,26 +1789,26 @@ export const payrollPeriodsInAppRelations = relations(payrollPeriodsInApp, ({ on
 }));
 
 export const payrollEntriesInAppRelations = relations(payrollEntriesInApp, ({ one, many }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [payrollEntriesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
-  payrollPeriodsInApp: one(payrollPeriodsInApp, {
-    fields: [payrollEntriesInApp.tenantId],
-    references: [payrollPeriodsInApp.id],
-  }),
-  instructorsInApp: one(instructorsInApp, {
-    fields: [payrollEntriesInApp.tenantId],
-    references: [instructorsInApp.id],
-  }),
-  filesInApp: one(filesInApp, {
-    fields: [payrollEntriesInApp.tenantId],
-    references: [filesInApp.id],
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [payrollEntriesInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'payrollEntriesInApp_createdBy_usersInApp_id',
+  }),
+  instructorsInApp: one(instructorsInApp, {
+    fields: [payrollEntriesInApp.tenantId],
+    references: [instructorsInApp.tenantId],
+  }),
+  filesInApp: one(filesInApp, {
+    fields: [payrollEntriesInApp.tenantId],
+    references: [filesInApp.tenantId],
+  }),
+  payrollPeriodsInApp: one(payrollPeriodsInApp, {
+    fields: [payrollEntriesInApp.tenantId],
+    references: [payrollPeriodsInApp.tenantId],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [payrollEntriesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
   usersInApp_updatedBy: one(usersInApp, {
     fields: [payrollEntriesInApp.updatedBy],
@@ -1819,21 +1819,21 @@ export const payrollEntriesInAppRelations = relations(payrollEntriesInApp, ({ on
 }));
 
 export const payrollEntryLinesInAppRelations = relations(payrollEntryLinesInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
+  classSessionsInApp: one(classSessionsInApp, {
     fields: [payrollEntryLinesInApp.tenantId],
-    references: [tenantsInApp.id],
+    references: [classSessionsInApp.tenantId],
   }),
   payrollEntriesInApp: one(payrollEntriesInApp, {
     fields: [payrollEntryLinesInApp.tenantId],
-    references: [payrollEntriesInApp.id],
+    references: [payrollEntriesInApp.tenantId],
   }),
   lessonsInApp: one(lessonsInApp, {
     fields: [payrollEntryLinesInApp.tenantId],
-    references: [lessonsInApp.id],
+    references: [lessonsInApp.tenantId],
   }),
-  classSessionsInApp: one(classSessionsInApp, {
+  tenantsInApp: one(tenantsInApp, {
     fields: [payrollEntryLinesInApp.tenantId],
-    references: [classSessionsInApp.id],
+    references: [tenantsInApp.id],
   }),
 }));
 
@@ -1860,17 +1860,17 @@ export const pushSubscriptionsInAppRelations = relations(pushSubscriptionsInApp,
 }));
 
 export const reviewsInAppRelations = relations(reviewsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
+  enrollmentsInApp: one(enrollmentsInApp, {
     fields: [reviewsInApp.tenantId],
-    references: [tenantsInApp.id],
+    references: [enrollmentsInApp.tenantId],
   }),
   learnersInApp: one(learnersInApp, {
     fields: [reviewsInApp.tenantId],
-    references: [learnersInApp.id],
+    references: [learnersInApp.tenantId],
   }),
-  enrollmentsInApp: one(enrollmentsInApp, {
+  tenantsInApp: one(tenantsInApp, {
     fields: [reviewsInApp.tenantId],
-    references: [enrollmentsInApp.id],
+    references: [tenantsInApp.id],
   }),
 }));
 
@@ -1882,26 +1882,26 @@ export const outboxEventsInAppRelations = relations(outboxEventsInApp, ({ one })
 }));
 
 export const auditLogsInAppRelations = relations(auditLogsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [auditLogsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   usersInApp: one(usersInApp, {
     fields: [auditLogsInApp.actorUserId],
     references: [usersInApp.id],
   }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [auditLogsInApp.tenantId],
+    references: [tenantsInApp.id],
+  }),
 }));
 
 export const platformAdminsInAppRelations = relations(platformAdminsInApp, ({ one }) => ({
-  usersInApp_userId: one(usersInApp, {
-    fields: [platformAdminsInApp.userId],
-    references: [usersInApp.id],
-    relationName: 'platformAdminsInApp_userId_usersInApp_id',
-  }),
   usersInApp_createdBy: one(usersInApp, {
     fields: [platformAdminsInApp.createdBy],
     references: [usersInApp.id],
     relationName: 'platformAdminsInApp_createdBy_usersInApp_id',
+  }),
+  usersInApp_userId: one(usersInApp, {
+    fields: [platformAdminsInApp.userId],
+    references: [usersInApp.id],
+    relationName: 'platformAdminsInApp_userId_usersInApp_id',
   }),
 }));
 
@@ -1912,13 +1912,13 @@ export const plansInAppRelations = relations(plansInApp, ({ many }) => ({
 export const instructorVehicleQualificationsInAppRelations = relations(
   instructorVehicleQualificationsInApp,
   ({ one }) => ({
+    instructorsInApp: one(instructorsInApp, {
+      fields: [instructorVehicleQualificationsInApp.tenantId],
+      references: [instructorsInApp.tenantId],
+    }),
     tenantsInApp: one(tenantsInApp, {
       fields: [instructorVehicleQualificationsInApp.tenantId],
       references: [tenantsInApp.id],
-    }),
-    instructorsInApp: one(instructorsInApp, {
-      fields: [instructorVehicleQualificationsInApp.tenantId],
-      references: [instructorsInApp.id],
     }),
   }),
 );
@@ -1945,29 +1945,29 @@ export const tenantMembershipsInAppRelations = relations(
   tenantMembershipsInApp,
   ({ one, many }) => ({
     membershipRolesInApps: many(membershipRolesInApp),
-    tenantsInApp: one(tenantsInApp, {
-      fields: [tenantMembershipsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
-    usersInApp_userId: one(usersInApp, {
-      fields: [tenantMembershipsInApp.userId],
+    usersInApp_createdBy: one(usersInApp, {
+      fields: [tenantMembershipsInApp.createdBy],
       references: [usersInApp.id],
-      relationName: 'tenantMembershipsInApp_userId_usersInApp_id',
+      relationName: 'tenantMembershipsInApp_createdBy_usersInApp_id',
     }),
     usersInApp_invitedBy: one(usersInApp, {
       fields: [tenantMembershipsInApp.invitedBy],
       references: [usersInApp.id],
       relationName: 'tenantMembershipsInApp_invitedBy_usersInApp_id',
     }),
-    usersInApp_createdBy: one(usersInApp, {
-      fields: [tenantMembershipsInApp.createdBy],
-      references: [usersInApp.id],
-      relationName: 'tenantMembershipsInApp_createdBy_usersInApp_id',
+    tenantsInApp: one(tenantsInApp, {
+      fields: [tenantMembershipsInApp.tenantId],
+      references: [tenantsInApp.id],
     }),
     usersInApp_updatedBy: one(usersInApp, {
       fields: [tenantMembershipsInApp.updatedBy],
       references: [usersInApp.id],
       relationName: 'tenantMembershipsInApp_updatedBy_usersInApp_id',
+    }),
+    usersInApp_userId: one(usersInApp, {
+      fields: [tenantMembershipsInApp.userId],
+      references: [usersInApp.id],
+      relationName: 'tenantMembershipsInApp_userId_usersInApp_id',
     }),
   }),
 );
@@ -1975,17 +1975,17 @@ export const tenantMembershipsInAppRelations = relations(
 export const lessonSkillAssessmentsInAppRelations = relations(
   lessonSkillAssessmentsInApp,
   ({ one }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [lessonSkillAssessmentsInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
     lessonReportsInApp: one(lessonReportsInApp, {
       fields: [lessonSkillAssessmentsInApp.tenantId],
-      references: [lessonReportsInApp.id],
+      references: [lessonReportsInApp.tenantId],
     }),
     skillsInApp: one(skillsInApp, {
       fields: [lessonSkillAssessmentsInApp.skillId],
       references: [skillsInApp.id],
+    }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [lessonSkillAssessmentsInApp.tenantId],
+      references: [tenantsInApp.id],
     }),
   }),
 );
@@ -2016,38 +2016,34 @@ export const settingsInAppRelations = relations(settingsInApp, ({ one }) => ({
 }));
 
 export const classAttendancesInAppRelations = relations(classAttendancesInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [classAttendancesInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   classSessionsInApp: one(classSessionsInApp, {
     fields: [classAttendancesInApp.tenantId],
-    references: [classSessionsInApp.id],
-  }),
-  learnersInApp: one(learnersInApp, {
-    fields: [classAttendancesInApp.tenantId],
-    references: [learnersInApp.id],
+    references: [classSessionsInApp.tenantId],
   }),
   enrollmentsInApp: one(enrollmentsInApp, {
     fields: [classAttendancesInApp.tenantId],
-    references: [enrollmentsInApp.id],
+    references: [enrollmentsInApp.tenantId],
+  }),
+  learnersInApp: one(learnersInApp, {
+    fields: [classAttendancesInApp.tenantId],
+    references: [learnersInApp.tenantId],
   }),
   usersInApp: one(usersInApp, {
     fields: [classAttendancesInApp.markedBy],
     references: [usersInApp.id],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [classAttendancesInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
 }));
 
 export const practiceAttemptAnswersInAppRelations = relations(
   practiceAttemptAnswersInApp,
   ({ one }) => ({
-    tenantsInApp: one(tenantsInApp, {
-      fields: [practiceAttemptAnswersInApp.tenantId],
-      references: [tenantsInApp.id],
-    }),
     practiceAttemptsInApp: one(practiceAttemptsInApp, {
       fields: [practiceAttemptAnswersInApp.tenantId],
-      references: [practiceAttemptsInApp.id],
+      references: [practiceAttemptsInApp.tenantId],
     }),
     questionsInApp: one(questionsInApp, {
       fields: [practiceAttemptAnswersInApp.questionId],
@@ -2057,40 +2053,44 @@ export const practiceAttemptAnswersInAppRelations = relations(
       fields: [practiceAttemptAnswersInApp.selectedOptionId],
       references: [questionOptionsInApp.id],
     }),
+    tenantsInApp: one(tenantsInApp, {
+      fields: [practiceAttemptAnswersInApp.tenantId],
+      references: [tenantsInApp.id],
+    }),
   }),
 );
 
 export const learnerGuardiansInAppRelations = relations(learnerGuardiansInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
+  guardiansInApp: one(guardiansInApp, {
     fields: [learnerGuardiansInApp.tenantId],
-    references: [tenantsInApp.id],
+    references: [guardiansInApp.tenantId],
   }),
   learnersInApp: one(learnersInApp, {
     fields: [learnerGuardiansInApp.tenantId],
-    references: [learnersInApp.id],
+    references: [learnersInApp.tenantId],
   }),
-  guardiansInApp: one(guardiansInApp, {
+  tenantsInApp: one(tenantsInApp, {
     fields: [learnerGuardiansInApp.tenantId],
-    references: [guardiansInApp.id],
+    references: [tenantsInApp.id],
   }),
 }));
 
 export const disruptionImpactsInAppRelations = relations(disruptionImpactsInApp, ({ one }) => ({
-  tenantsInApp: one(tenantsInApp, {
-    fields: [disruptionImpactsInApp.tenantId],
-    references: [tenantsInApp.id],
-  }),
   disruptionsInApp: one(disruptionsInApp, {
     fields: [disruptionImpactsInApp.tenantId],
-    references: [disruptionsInApp.id],
+    references: [disruptionsInApp.tenantId],
   }),
   lessonsInApp: one(lessonsInApp, {
     fields: [disruptionImpactsInApp.tenantId],
-    references: [lessonsInApp.id],
+    references: [lessonsInApp.tenantId],
   }),
   usersInApp: one(usersInApp, {
     fields: [disruptionImpactsInApp.resolvedBy],
     references: [usersInApp.id],
+  }),
+  tenantsInApp: one(tenantsInApp, {
+    fields: [disruptionImpactsInApp.tenantId],
+    references: [tenantsInApp.id],
   }),
 }));
 

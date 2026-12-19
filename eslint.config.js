@@ -13,6 +13,21 @@ const PLATFORM_ALLOWED = [
   'backend/test/**',
 ];
 
+const SQL_RAW = {
+  selector: "CallExpression[callee.object.name='sql'][callee.property.name='raw']",
+  message:
+    'sql.raw() splices text into the query and enables SQL injection. Use the sql`` template tag with ${value} (bound parameters).',
+};
+const SQL_UNSAFE = {
+  selector: "CallExpression[callee.property.name='unsafe']",
+  message: '.unsafe() builds SQL from strings. Use bound parameters.',
+};
+const WITH_PLATFORM = {
+  selector: 'ImportSpecifier[imported.name=/^(withPlatform|platformDb)$/]',
+  message:
+    'withPlatform/platformDb bypass tenant isolation. Use withTenant(), or move this code to an allowed module.',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -56,20 +71,17 @@ export default tseslint.config(
       ],
     },
   },
+  // SQL injection guard: values must always be bound parameters. `sql.raw()` / `.unsafe()` are only for admin CLI + generator.
+  {
+    files: ['backend/src/**/*.ts'],
+    ignores: ['backend/src/db/cli/**', 'backend/src/db/tools/**'],
+    rules: { 'no-restricted-syntax': ['error', SQL_RAW, SQL_UNSAFE] },
+  },
   // withPlatform() bypasses RLS: only the listed places may import the db client's platform functions.
   {
     files: ['backend/src/**/*.ts'],
     ignores: PLATFORM_ALLOWED,
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'ImportSpecifier[imported.name=/^(withPlatform|platformDb)$/]',
-          message:
-            'withPlatform/platformDb bypass tenant isolation. Use withTenant(), or move this code to an allowed module.',
-        },
-      ],
-    },
+    rules: { 'no-restricted-syntax': ['error', SQL_RAW, SQL_UNSAFE, WITH_PLATFORM] },
   },
   {
     files: ['backend/src/db/cli/**/*.ts', 'backend/src/db/tools/**/*.ts', 'backend/test/**/*.ts'],

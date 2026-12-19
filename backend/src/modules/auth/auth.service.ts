@@ -46,10 +46,8 @@ const toSummary = (m: repo.MembershipRow): MembershipSummary => ({
 });
 
 async function buildSession(tx: Tx, user: repo.UserRow): Promise<AuthSession> {
-  const [memberships, isPa] = await Promise.all([
-    repo.listMemberships(tx, user.id),
-    repo.isPlatformAdmin(tx, user.id),
-  ]);
+  const memberships = await repo.listMemberships(tx, user.id);
+  const isPa = await repo.isPlatformAdmin(tx, user.id);
   const { token, expiresInSeconds } = await signAccessToken({
     userId: user.id,
     isPlatformAdmin: isPa,
@@ -113,29 +111,126 @@ export async function requestOtp(phone: string, client: ClientInfo): Promise<voi
   }
 }
 
+type CodeCheck = { ok: true; challengeId: string } | { ok: false; error: AppError };
+
+/**
+ * Check a submitted code against the newest open challenge. Failed attempts are counted: the caller must
+ * COMMIT the transaction even when this returns ok:false (so it returns the failure instead of throwing).
+ */
+async function checkCode(
+  tx: Tx,
+  phone: string,
+  purpose: PhoneOtpPurpose,
+  code: string,
+): Promise<CodeCheck> {
+  const challenge = await repo.latestOpenChallenge(tx, phone, purpose);
+  if (!challenge) return { ok: false, error: new AppError('OTP_INVALID') };
+  if (new Date(challenge.expires_at).getTime() < Date.now())
+    return { ok: false, error: new AppError('OTP_EXPIRED') };
+  if (challenge.attempts >= env().OTP_MAX_ATTEMPTS)
+    return { ok: false, error: new AppError('OTP_LOCKED') };
+  if (!safeEqualHex(hashOtp(phone, code), challenge.code_hash)) {
+    await repo.bumpOtpAttempts(tx, challenge.id);
+    return { ok: false, error: new AppError('OTP_INVALID') };
+  }
+  return { ok: true, challengeId: challenge.id };
+}
+
 type VerifyOutcome = { ok: true; issued: Issued } | { ok: false; error: AppError };
 
 export async function verifyOtp(phone: string, code: string, client: ClientInfo): Promise<Issued> {
-  // The outcome is returned (not thrown) so failed-attempt counters are committed.
   const outcome = await withPlatform<VerifyOutcome>(async (tx) => {
-    const challenge = await repo.latestOpenChallenge(tx, phone, 'login');
-    if (!challenge) return { ok: false, error: new AppError('OTP_INVALID') };
-    if (new Date(challenge.expires_at).getTime() < Date.now())
-      return { ok: false, error: new AppError('OTP_EXPIRED') };
-    if (challenge.attempts >= env().OTP_MAX_ATTEMPTS)
-      return { ok: false, error: new AppError('OTP_LOCKED') };
-    if (!safeEqualHex(hashOtp(phone, code), challenge.code_hash)) {
-      await repo.bumpOtpAttempts(tx, challenge.id);
-      return { ok: false, error: new AppError('OTP_INVALID') };
-    }
+    const check = await checkCode(tx, phone, 'login', code);
+    if (!check.ok) return check;
     const user = await repo.findUserByPhone(tx, phone);
     if (!usable(user)) return { ok: false, error: new AppError('OTP_INVALID') };
-    await repo.consumeOtp(tx, challenge.id);
+    await repo.consumeOtp(tx, check.challengeId);
     await repo.markLoggedIn(tx, user.id, { phoneVerified: true });
     return { ok: true, issued: await startSession(tx, user, client) };
   });
   if (!outcome.ok) throw outcome.error;
   return outcome.issued;
+}
+
+// ── Signup (a phone that may not have an account yet proves it owns the number) ──
+
+export type PhoneOtpPurpose = 'login' | 'signup' | 'verify_phone';
+
+/**
+ * Send a one-time code to any phone number for a purpose other than logging in (creating a school, signing an agreement).
+ * Rate limited per phone. `message(code, minutes)` is the text of the SMS.
+ */
+export async function requestPhoneOtp(
+  phone: string,
+  purpose: Exclude<PhoneOtpPurpose, 'login'>,
+  message: (code: string, minutes: number) => string,
+  client: ClientInfo,
+): Promise<void> {
+  const code = env().OTP_DEV_FIXED_CODE ?? newOtpCode();
+  await withPlatform(async (tx) => {
+    const recent = await repo.countRecentOtpRequests(tx, phone, new Date(Date.now() - 15 * 60_000));
+    if (recent >= env().OTP_MAX_REQUESTS_PER_15_MIN) throw new AppError('RATE_LIMITED');
+    await repo.insertOtpChallenge(tx, {
+      destination: phone,
+      purpose,
+      codeHash: hashOtp(phone, code),
+      expiresAt: new Date(Date.now() + env().OTP_TTL_SECONDS * 1000),
+      ip: client.ip,
+    });
+  });
+  await getSmsSender()
+    .send(phone, message(code, Math.round(env().OTP_TTL_SECONDS / 60)))
+    .catch((err) => logger().error({ err, purpose }, 'sending OTP failed'));
+}
+
+/** Verify and use up a code. Throws OTP_INVALID / OTP_EXPIRED / OTP_LOCKED; wrong guesses are counted (and kept). */
+export async function consumePhoneOtp(
+  phone: string,
+  purpose: Exclude<PhoneOtpPurpose, 'login'>,
+  code: string,
+): Promise<void> {
+  const outcome = await withPlatform<CodeCheck>(async (tx) => {
+    const check = await checkCode(tx, phone, purpose, code);
+    if (check.ok) await repo.consumeOtp(tx, check.challengeId);
+    return check;
+  });
+  if (!outcome.ok) throw outcome.error;
+}
+
+// ── Signup (a phone that may not have an account yet proves it owns the number) ──
+export const requestSignupOtp = (phone: string, client: ClientInfo): Promise<void> =>
+  requestPhoneOtp(
+    phone,
+    'signup',
+    (code, min) => `${code} is your code to create your school. It expires in ${min} minutes.`,
+    client,
+  );
+
+export const consumeSignupOtp = (phone: string, code: string): Promise<void> =>
+  consumePhoneOtp(phone, 'signup', code);
+
+/** Sign a person in right after signup: identity session + a token scoped to their new school. */
+export async function startSessionInSchool(
+  userId: string,
+  slug: string,
+  client: ClientInfo,
+): Promise<{ response: RefreshResponse; refreshToken: string }> {
+  return withPlatform(async (tx) => {
+    const user = await repo.findUserById(tx, userId);
+    if (!usable(user)) throw new AppError('UNAUTHENTICATED');
+    await repo.markLoggedIn(tx, user.id, { phoneVerified: true });
+    const issued = await startSession(tx, user, client);
+    const scoped = await tenantSessionFor(tx, user.id, slug);
+    return {
+      refreshToken: issued.refreshToken,
+      response: {
+        ...issued.session,
+        accessToken: scoped.accessToken,
+        expiresInSeconds: scoped.expiresInSeconds,
+        tenant: scoped.tenant,
+      },
+    };
+  });
 }
 
 // ── Staff email + password ──────────────────────────────────────────────────
@@ -239,4 +334,49 @@ export async function me(userId: string): Promise<AuthSession> {
     if (!usable(user)) throw new AppError('UNAUTHENTICATED');
     return buildSession(tx, user);
   });
+}
+
+// ── Invite a person into a school ───────────────────────────────────────────
+
+export interface InviteMemberInput {
+  tenantId: string;
+  schoolName: string;
+  schoolSlug: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  role: 'learner' | 'guardian';
+  invitedBy: string;
+}
+
+/**
+ * Give a person a login to ONE school with a role (learner, guardian). They sign in with their phone number + a one-time
+ * code. A phone that already has an account is reused (one identity, many schools); otherwise a new account is created.
+ * Safe to repeat. Returns the user id so the caller can link it to its own record.
+ */
+export async function inviteMember(
+  input: InviteMemberInput,
+): Promise<{ userId: string; outcome: 'created' | 'existing' }> {
+  const result = await withPlatform(async (tx) => {
+    const existing = await repo.findUserByPhone(tx, input.phone);
+    if (existing && (existing.status === 'suspended' || existing.status === 'deactivated')) {
+      throw new AppError('FORBIDDEN', { message: 'This phone number cannot be invited.' });
+    }
+    const userId =
+      existing?.id ??
+      (await repo.insertInvitedUser(tx, {
+        fullName: input.fullName,
+        phone: input.phone,
+        email: input.email,
+      }));
+    await repo.addMembership(tx, input.tenantId, userId, input.role, input.invitedBy);
+    return { userId, outcome: existing ? ('existing' as const) : ('created' as const) };
+  });
+  await getSmsSender()
+    .send(
+      input.phone,
+      `${input.schoolName} has added you. Sign in at ${env().PUBLIC_APP_URL}/t/${input.schoolSlug} with this phone number.`,
+    )
+    .catch((err) => logger().error({ err }, 'sending invite failed'));
+  return result;
 }

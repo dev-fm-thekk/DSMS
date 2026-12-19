@@ -29,6 +29,15 @@ export const errors = {
   401: { description: 'Not signed in or wrong credentials', ...jsonBody(errorBodySchema) },
   403: { description: 'Not allowed / school suspended / plan limit', ...jsonBody(errorBodySchema) },
   404: { description: 'Not found, or not a member of this school', ...jsonBody(errorBodySchema) },
+  409: {
+    description: 'Conflict (e.g. SLUG_TAKEN, code already used, slot taken)',
+    ...jsonBody(errorBodySchema),
+  },
+  412: {
+    description: 'The record changed since you loaded it (VERSION_MISMATCH): reload and retry',
+    ...jsonBody(errorBodySchema),
+  },
+  422: { description: 'Not allowed by a business rule', ...jsonBody(errorBodySchema) },
   429: { description: 'Rate limited', ...jsonBody(errorBodySchema) },
 } as const;
 

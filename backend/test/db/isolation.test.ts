@@ -47,7 +47,17 @@ describe('row-level security (database layer of tenant isolation)', () => {
             ])
           ).rows[0].n,
         ).toBe(0);
-        expect((await c.query(`SELECT count(*)::int AS n FROM courses`)).rows[0].n).toBe(4);
+        // at least the 4 starter courses (other test files add more), and never a row of another school
+        expect(
+          (await c.query(`SELECT count(*)::int AS n FROM courses`)).rows[0].n,
+        ).toBeGreaterThanOrEqual(4);
+        expect(
+          (
+            await c.query(`SELECT count(*)::int AS n FROM courses WHERE tenant_id <> $1`, [
+              tenantId,
+            ])
+          ).rows[0].n,
+        ).toBe(0);
         expect((await c.query(`SELECT count(*)::int AS n FROM tenants`)).rows[0].n).toBe(1);
       });
     }

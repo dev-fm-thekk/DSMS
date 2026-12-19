@@ -182,3 +182,10 @@ export function isLateCancellation(
 ): boolean {
   return hoursUntil(startsAt, cancelledAt) < cutoffHours;
 }
+
+/** Whole years between a date of birth and a business date (both 'YYYY-MM-DD'). */
+export function ageInYears(dateOfBirth: string, today: string): number {
+  const [by, bm, bd] = dateOfBirth.split('-').map(Number) as [number, number, number];
+  const [ty, tm, td] = today.split('-').map(Number) as [number, number, number];
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
