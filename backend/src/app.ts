@@ -12,6 +12,40 @@ import swaggerUi from 'swagger-ui-express';
 import { buildOpenApiDocument } from '@/core/openapi/registry';
 import { authRouter, registerAuthOpenApi } from '@/modules/auth';
 import { meRouter, registerMeOpenApi } from '@/modules/me';
+import {
+  instructorsRouter,
+  leavesRouter,
+  registerInstructorsOpenApi,
+  shiftTemplatesRouter,
+} from '@/modules/instructors';
+import {
+  finesRouter,
+  incidentsRouter,
+  registerFleetOpenApi,
+  vehiclesRouter,
+} from '@/modules/fleet';
+import {
+  classSessionsRouter,
+  disruptionsRouter,
+  lessonsRouter,
+  registerSchedulingOpenApi,
+  schedulingRouter,
+} from '@/modules/scheduling';
+import { progressRouter, registerProgressOpenApi, skillsRouter } from '@/modules/progress';
+import {
+  practiceAttemptsRouter,
+  questionsRouter,
+  readinessRouter,
+  registerAssessmentsOpenApi,
+} from '@/modules/assessments';
+import {
+  notificationPreferencesRouter,
+  notificationsRouter,
+  pushSubscriptionsRouter,
+  registerNotificationsOpenApi,
+} from '@/modules/notifications';
+import { jobsRouter, registerJobsOpenApi } from '@/modules/jobs';
+import { platformRouter, registerPlatformOpenApi } from '@/modules/platform';
 import { publicRouter, registerTenantsOpenApi, tenantsRouter } from '@/modules/tenants';
 import { registerSettingsOpenApi, settingsRouter } from '@/modules/settings';
 import { coursesRouter, registerCoursesOpenApi } from '@/modules/courses';
@@ -48,6 +82,25 @@ let docsRegistered = false;
 function tenantRouter(): Router {
   const r = Router({ mergeParams: true });
   r.use('/me', meRouter);
+  r.use('/instructors', instructorsRouter);
+  r.use('/shift-templates', shiftTemplatesRouter);
+  r.use('/leaves', leavesRouter);
+  r.use('/vehicles', vehiclesRouter);
+  r.use('/incidents', incidentsRouter);
+  r.use('/fines', finesRouter);
+  r.use('/scheduling', schedulingRouter);
+  r.use('/lessons', lessonsRouter);
+  r.use('/class-sessions', classSessionsRouter);
+  r.use('/disruptions', disruptionsRouter);
+  r.use('/skills', skillsRouter);
+  r.use('/questions', questionsRouter);
+  r.use('/practice-attempts', practiceAttemptsRouter);
+  r.use('/notifications', notificationsRouter);
+  r.use('/push-subscriptions', pushSubscriptionsRouter);
+  r.use('/notification-preferences', notificationPreferencesRouter);
+  r.use('/jobs', jobsRouter);
+  r.use('/', progressRouter);
+  r.use('/', readinessRouter);
   r.use(tenantsRouter); // /tenant-profile, /usage, /setup-checklist
   r.use('/settings', settingsRouter);
   r.use('/courses', coursesRouter);
@@ -58,7 +111,6 @@ function tenantRouter(): Router {
   r.use('/enrollments', enrollmentsRouter);
   r.use(billingRouter); // /invoices, /payments, /credit-notes, /billing
   r.use('/me/learners', myLearnersRouter);
-  // Phase 1+: r.use('/enquiries', ...), r.use('/learners', ...), r.use('/lessons', ...) ...
   return r;
 }
 
@@ -87,6 +139,14 @@ export function createApp(): Express {
     if (!docsRegistered) {
       registerAuthOpenApi();
       registerMeOpenApi();
+      registerInstructorsOpenApi();
+      registerFleetOpenApi();
+      registerSchedulingOpenApi();
+      registerProgressOpenApi();
+      registerAssessmentsOpenApi();
+      registerNotificationsOpenApi();
+      registerJobsOpenApi();
+      registerPlatformOpenApi();
       registerTenantsOpenApi();
       registerSettingsOpenApi();
       registerCoursesOpenApi();
@@ -124,6 +184,7 @@ export function createApp(): Express {
 
   const v1 = Router();
   v1.use('/auth', authRouter);
+  v1.use('/platform', platformRouter);
   v1.use('/public/schools/:slug/agreements', signingLinkRouter); // a learner's signing link: no sign-in
   v1.use('/public', publicRouter);
   v1.use('/public', publicEnquiriesRouter);

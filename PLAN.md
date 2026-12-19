@@ -1,6 +1,6 @@
 # Driving School Management SaaS (multi-tenant) · Build Plan
 
-> **Status:** v0.4 (2026-12-19) · **Phase 0 (backend + DB) done** · **Owners:** Dev A, Dev B · **Format:** 24-hour final round
+> **Status:** v0.5 (2026-12-19) · **Phase 0 done · Phase 1–2 (Dev B backend) done** · **Owners:** Dev A, Dev B · **Format:** 24-hour final round
 > Source of truth for architecture, DB design, phases and work split. Change it by PR. Decisions marked **[DEFAULT]** are assumptions waiting on confirmation (see §15 Open Questions).
 >
 > **Confirmed decisions:** 24 h round · vertical slices, backend + DB first · phone OTP for learners/guardians · course prices GST-inclusive and editable by the school.
@@ -2692,14 +2692,33 @@ Critical integration tests written in this phase (not later): concurrent booking
 
 **Gate G1 (H10):** every P0 endpoint visible and callable in Swagger; critical and isolation tests green; demo seed v1 loads.
 
+#### Phase 1 (Dev B) — status: DONE
+
+Implemented under `backend/src/modules/` with shared Zod schemas in `shared/src/schemas/`, OpenAPI registrations, routes mounted in `backend/src/app.ts`, and per-module test files (manual test run pending; `pnpm typecheck` passed prior to the `IN (${sql.join(...)})` array-query tweak and `billingStatus` eslint fix):
+
+| Area | Delivered |
+|---|---|
+| `shared` schemas | `instructors`, `fleet`, `scheduling`, `progress`, `assessments`, `notifications`, `jobs`, `platform` Zod contracts exported from `shared/src/index.ts` |
+| Core helpers | `audit` (`logAudit`), `events` (`emitOutboxEvent`), `tenancy/limits` (`assertPlanLimit`), `tenancy/settings` (tenant settings, timezone & ownership scope helpers), `http/pagination`, `http/idempotency`, `jobs/fanout` |
+| `instructors` | Profiles, vehicle qualifications, pay rates, shift templates & rosters, plan-limit check, leave request/approve/reject/cancel with DB-level reservations or disruption creation + `__tests__/instructors.test.ts` |
+| `fleet` | Vehicle CRUD (plan-limit check), documents, services, fuel logs, usage logs, one-tap breakdown report (vehicle `out_of_service`, disruption + suggestions, instant fleet-contact notifications), traffic fines & driver tracing + `__tests__/fleet.test.ts` |
+| `scheduling` | Pure policies, availability engine (shift windows, pickup buffer, gender filter, continuity ranking), day grid, idempotent booking with DB exclusion constraints + `SLOT_CONFLICT` alternatives, move/cancel/late-cancel/waive, start/complete/no-show, group classes & attendance, disruption bulk/per-lesson apply + `__tests__/scheduling.test.ts` |
+| `progress` | Skill catalogue (shared library + school-specific), idempotent offline-safe post-lesson reports (`clientGeneratedId`), learner skill matrix & report history + `__tests__/progress.test.ts` |
+| `assessments` | Question bank CRUD (protects library rows, hides answers from learners), mock LL & category practice attempts, scoring, readiness board + `__tests__/assessments.test.ts` |
+| `notifications` | In-app/SMS notification service with dedupe & user preferences, push-subscription storage, console SMS adapter, list/read endpoints + `__tests__/notifications.test.ts` |
+| `jobs` | Tenant-scoped job runners (`outbox.dispatch`, `notifications.send`, `lessons.reminders`, `lessons.auto_no_show_check`, `fleet.document_expiry`, `fleet.service_due`, `licensing.expiry`, `licensing.dl_eligible`, `billing.dues`, `enquiries.follow_ups`, `maintenance.cleanup`), tenant fan-out (`listTenantsForJobs`), manual `GET/POST /jobs` trigger + `__tests__/jobs.test.ts` |
+| `platform` | Platform-admin-only `/api/v1/platform/*` API: list/search schools with usage vs limits, provision school, rename/slug update, suspend/reactivate/set status, change plan/overrides/trial, plans CRUD, platform audit log + `__tests__/platform.test.ts` |
+
+**Still remaining for Dev B (Phase 2 polish):** automatic cron scheduler (`pg-boss` in Node or Supabase `pg_cron` calling a secret-protected fan-out endpoint), publishing `outbox_events` to queues, real Web Push (VAPID) delivery driver, and SSE notifications stream. **Dev A Phase 1–2 modules:** still pending.
+
 ### Phase 2 — Backend P1 + jobs + platform admin · H10 to H12
 
 | Dev A | Dev B |
 |---|---|
-| Owner dashboard queries (today/week/month, tenant timezone): revenue by stream/course/method, collections, dues ageing, car costs, breakdowns, first-try pass rate, conversion | **Platform admin API** (`/platform/*`): list/search schools with usage vs limits, create, suspend/reactivate, set status, change plan/overrides, extend trial |
-| Reports: CSV export, share links (expiring token, tenant-bound) + public report endpoint | pg-boss: **tenant fan-out** crons — lesson reminders (18:00 tenant time), vehicle doc/service expiry, LL expiry + DL eligibility, dues, follow-ups; "run now" admin trigger for the demo |
-| Payroll: periods, compute from lessons/classes/test-day duty, finalise (feature-gated by plan) | Web Push (VAPID) send + subscriptions; breakdown instant alert routing |
-| Story-driven demo seed (`db:seed:demo`): FirstGear (full) + a second small school (`starter` plan) | Class sessions + attendance (if time; else P2); fill test gaps on scheduling and disruptions |
+| Owner dashboard queries (today/week/month, tenant timezone): revenue by stream/course/method, collections, dues ageing, car costs, breakdowns, first-try pass rate, conversion | **DONE:** **Platform admin API** (`/platform/*`): list/search schools with usage vs limits, create, suspend/reactivate, set status, change plan/overrides, extend trial |
+| Reports: CSV export, share links (expiring token, tenant-bound) + public report endpoint | **PARTIAL:** tenant fan-out job runners + "run now" admin trigger done; automatic cron scheduler (`pg-boss` / `pg_cron`) and outbox queue publisher pending |
+| Payroll: periods, compute from lessons/classes/test-day duty, finalise (feature-gated by plan) | **PARTIAL:** push-subscription endpoints & breakdown instant alert routing done; real Web Push (VAPID) sender pending |
+| Story-driven demo seed (`db:seed:demo`): FirstGear (full) + a second small school (`starter` plan) | **DONE:** Class sessions + attendance; per-module test suites added |
 
 **Gate G2 (H12):** backend feature-complete for P0 + P1 in scope; **API frozen** (only additive changes from here); OpenAPI snapshot committed to `docs/api/`.
 

@@ -214,13 +214,15 @@ describe('no double booking (exclusion constraints on resource_reservations)', (
 
 describe('numbering and codes are per school', () => {
   it('learner codes count up separately in each school', async () => {
-    const next = async (tenant: string) => {
-      const r = await c.query<{ last_value: number }>(
-        `SELECT last_value FROM document_sequences WHERE tenant_id = $1 AND series = 'L'`,
-        [tenant],
-      );
-      return (r.rows[0]?.last_value ?? 0) + 1;
-    };
+    const next = async (tenant: string) =>
+      Number(
+        (
+          await c.query<{ last_value: number }>(
+            `SELECT COALESCE((SELECT last_value FROM document_sequences WHERE tenant_id = $1 AND series = 'L' AND financial_year = 'ALL'), 0) AS last_value`,
+            [tenant],
+          )
+        ).rows[0]!.last_value,
+      ) + 1;
     const fgNext = await next(ids.firstgear);
     const rsNext = await next(ids.roadstar);
     const a = await newLearner(c, ids.firstgear, 'A');
