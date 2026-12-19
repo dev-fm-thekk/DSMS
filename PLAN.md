@@ -1,9 +1,10 @@
-# FirstGear — Driving School Management System · Build Plan
+# Driving School Management SaaS (multi-tenant) · Build Plan
 
-> **Status:** DRAFT v0.2 (2026-12-19) · **Owners:** Dev A, Dev B · **Format:** 24-hour final round
+> **Status:** DRAFT v0.3 (2026-12-19) · **Owners:** Dev A, Dev B · **Format:** 24-hour final round
 > Source of truth for architecture, DB design, phases and work split. Change it by PR. Decisions marked **[DEFAULT]** are assumptions waiting on confirmation (see §15 Open Questions).
 >
-> **Confirmed decisions:** 24 h round · vertical slices, backend + DB first · phone OTP for learners/guardians · course prices GST-inclusive and editable by owner/manager.
+> **Confirmed decisions:** 24 h round · vertical slices, backend + DB first · phone OTP for learners/guardians · course prices GST-inclusive and editable by the school.
+> **Multi-tenant SaaS (confirmed):** shared schema + `tenant_id` + Postgres RLS · tenant in the URL path (`/t/:slug`) · global users with per-school memberships · light SaaS layer (signup, platform admin, plans/limits; subscription payments manual). FirstGear is tenant #1, not the product.
 
 ---
 
@@ -12,6 +13,7 @@
 1. [Goal and scope](#1-goal-and-scope)
 2. [Requirement traceability (problem statement → features)](#2-requirement-traceability)
 3. [Actors, roles and use cases](#3-actors-roles-and-use-cases)
+3A. [Multi-tenancy and SaaS model](#3a-multi-tenancy-and-saas-model)
 4. [Tech stack and decisions](#4-tech-stack-and-decisions)
 5. [Repository and code architecture](#5-repository-and-code-architecture)
 6. [Database architecture](#6-database-architecture)
@@ -32,9 +34,15 @@
 
 ## 1. Goal and scope
 
-Build **one platform** that takes a FirstGear learner from first phone call to licence in hand, and gives the owner a clear picture of money and fleet.
+Build a **multi-tenant SaaS platform for driving schools**. Each school signs up, gets its own workspace at `/t/<slug>`, configures its courses, prices, fleet and staff, and then takes a learner **from first phone call to licence in hand** while the owner gets a clear picture of money and fleet. Every school's data is isolated from every other school's (§3A).
 
-**The school (seed data and scale target):** Pune · ~120 new learners a month · 12 dual-control cars · 6 scooters · 10 instructors · 4 courses · office team for enquiries, fees and RTO paperwork. About 2,500 lessons a month, so data volume is small. The hard parts are **correctness** (no double booking, licence date rules, GST maths) and **usability on phones**.
+**FirstGear Driving School (Pune)** is tenant #1: the reference customer described in the problem statement, the seed data and the demo. No code may depend on its name, prices, fleet size or GSTIN.
+
+**Platform scale target:** 50–500 schools · up to ~120 new learners per school per month · at the top end ≈ 15M lesson rows a year in one database. Per-school volume is small; the hard parts are **correctness** (no double booking, licence date rules, GST maths), **isolation** (no cross-school leakage) and **usability on phones**.
+
+**Reference tenant (FirstGear, used for seed data and the demo):** Pune · ~120 new learners a month · 12 dual-control cars · 6 scooters · 10 instructors · 4 courses · office team for enquiries, fees and RTO paperwork · about 2,500 lessons a month.
+
+FirstGear's courses. They are also the **starter templates** every new school receives at signup (all editable: names, durations, prices, components):
 
 | Course | Code | Price | What it includes |
 |---|---|---|---|
@@ -45,7 +53,7 @@ Build **one platform** that takes a FirstGear learner from first phone call to l
 
 Extra lessons after a course is used up: set price per course (example ₹450). Government (RTO) fees are billed separately at actuals.
 
-**In scope:** everything in the six scenes of the problem statement (see §2). **Out of scope for the hackathon:** multi-branch / multi-tenant SaaS (schema allows it later), route optimisation for pick-ups, real RTO (Sarathi) integration, native mobile apps (the PWA covers mobile).
+**In scope:** everything in the six scenes of the problem statement (§2) **delivered as a multi-tenant SaaS**: school signup and onboarding, strict tenant isolation, memberships, plans and limits, a platform admin area (§3A). **Out of scope for the hackathon:** subscription payment collection (plans are assigned manually), custom domains/subdomains, multi-branch inside one school, non-Indian regions, impersonation ("view as"), route optimisation for pick-ups, real RTO (Sarathi) integration, native mobile apps (the PWA covers mobile).
 
 ---
 
@@ -53,54 +61,67 @@ Extra lessons after a course is used up: set price per course (example ₹450). 
 
 Every bold requirement in the problem statement maps to a feature and an owner module. This table is our acceptance checklist; the demo (§16) walks it top to bottom.
 
-| ID | Requirement (from the PDF) | Feature | Module(s) | Phase |
+| ID | Requirement (from the PDF) | Feature | Module(s) | Priority |
 |---|---|---|---|---|
 | **Scene 1 — A nervous beginner calls** |||||
-| R1.1 | Enquiries from calls, walk-ins, WhatsApp must not be forgotten | Enquiry inbox with source, owner, follow-up date, overdue alerts, pipeline board | `enquiries` | 1 |
-| R1.2 | Know who they are, vehicle, learner's licence status, pick-up time and place | Enquiry form: contact, vehicle type, `has_learner_licence`, time preference, pick-up address with map pin | `enquiries` | 1 |
-| R1.3 | Trial lesson first | Book trial lesson from the enquiry (real slot, real instructor and car) | `enquiries`, `scheduling` | 1 |
-| R1.4 | Join a course without re-entering details | Trial creates a `prospect` learner; enrollment wizard pre-fills from it | `learners`, `enrollments` | 1 |
-| R1.5 | ID, address proof, photos collected once | Learner document vault with camera capture, verification; reused by licence journey | `documents` | 1 |
-| R1.6 | Enrollment form signed on their phone | Signing link (token) → mobile page → signature pad → signed PDF stored | `enrollments` (agreements) | 1 |
-| R1.7 | Any staff finds a learner quickly and sees history | Global search (name / phone / code, fuzzy) + learner 360 timeline | `learners` | 1 |
-| R1.8 | Father enrolls son who just turned 18 | Guardians linked to learners (payer, progress viewer), age check per course | `learners` | 1 |
+| R1.1 | Enquiries from calls, walk-ins, WhatsApp must not be forgotten | Enquiry inbox with source, owner, follow-up date, overdue alerts, pipeline board | `enquiries` | P0 |
+| R1.2 | Know who they are, vehicle, learner's licence status, pick-up time and place | Enquiry form: contact, vehicle type, `has_learner_licence`, time preference, pick-up address with map pin | `enquiries` | P0 |
+| R1.3 | Trial lesson first | Book trial lesson from the enquiry (real slot, real instructor and car) | `enquiries`, `scheduling` | P0 |
+| R1.4 | Join a course without re-entering details | Trial creates a `prospect` learner; enrollment wizard pre-fills from it | `learners`, `enrollments` | P0 |
+| R1.5 | ID, address proof, photos collected once | Learner document vault with camera capture, verification; reused by licence journey | `documents` | P0 |
+| R1.6 | Enrollment form signed on their phone | Signing link (token) → mobile page → signature pad → signed PDF stored | `enrollments` (agreements) | P0 |
+| R1.7 | Any staff finds a learner quickly and sees history | Global search (name / phone / code, fuzzy) + learner 360 timeline | `learners` | P0 |
+| R1.8 | Father enrolls son who just turned 18 | Guardians linked to learners (payer, progress viewer), age check per course | `learners` | P1 |
 | **Scene 2 — The 7 AM rush** |||||
-| R2.1 | Car 45 min, scooter 30 min, 6 AM–8 PM, morning/evening shifts | Course-driven durations, operating-hours setting, shift templates per instructor | `scheduling`, `instructors` | 1 |
-| R2.2 | Instructor sick, car at garage | Leave and vehicle downtime become DB-level blocks; Disruption Center reassigns affected lessons | `instructors`, `fleet`, `scheduling` | 1–2 |
-| R2.3 | Home pick-up, woman instructor requests | Pick-up flag + travel buffer; learner `preferred_instructor_gender` filters availability | `scheduling` | 1 |
-| R2.4 | Learners see free slots, book or move their own lessons | Learner booking screen on availability API, self-service move/cancel | `scheduling` | 1 |
-| R2.5 | Reminder the day before | Scheduled job at 18:00 IST for tomorrow's lessons (push + SMS/WhatsApp) | `notifications`, `jobs` | 3 |
-| R2.6 | 20-lesson course counts down on its own | Entitlements snapshot at enrollment; usage view | `enrollments`, `scheduling` | 1 |
-| R2.7 | Cancelled < 3 h before still counts | Late cancellation rule (configurable window) | `scheduling` | 1 |
-| R2.8 | Extra lessons after course charged (₹450) | Bookings beyond entitlement are `billable` at the enrollment's extra price, invoiced when used | `scheduling`, `billing` | 1–2 |
-| R2.9 | Never the same instructor or car at the same time | Postgres **exclusion constraints** on a reservation table (DB guarantee, not just app checks) | `scheduling` (DB) | 1 |
+| R2.1 | Car 45 min, scooter 30 min, 6 AM–8 PM, morning/evening shifts | Course-driven durations, operating-hours setting, shift templates per instructor | `scheduling`, `instructors` | P0 |
+| R2.2 | Instructor sick, car at garage | Leave and vehicle downtime become DB-level blocks; Disruption Center reassigns affected lessons | `instructors`, `fleet`, `scheduling` | P1 |
+| R2.3 | Home pick-up, woman instructor requests | Pick-up flag + travel buffer; learner `preferred_instructor_gender` filters availability | `scheduling` | P0 |
+| R2.4 | Learners see free slots, book or move their own lessons | Learner booking screen on availability API, self-service move/cancel | `scheduling` | P0 |
+| R2.5 | Reminder the day before | Scheduled job at 18:00 (school's local time) for tomorrow's lessons (push + SMS/WhatsApp) | `notifications`, `jobs` | P1 |
+| R2.6 | 20-lesson course counts down on its own | Entitlements snapshot at enrollment; usage view | `enrollments`, `scheduling` | P0 |
+| R2.7 | Cancelled < 3 h before still counts | Late cancellation rule (configurable window) | `scheduling` | P0 |
+| R2.8 | Extra lessons after course charged (₹450) | Bookings beyond entitlement are `billable` at the enrollment's extra price, invoiced when used | `scheduling`, `billing` | P0 |
+| R2.9 | Never the same instructor or car at the same time | Postgres **exclusion constraints** on a reservation table (DB guarantee, not just app checks) | `scheduling` (DB) | P0 |
 | **Scene 3 — Clutch, brake and the hill start** |||||
-| R3.1 | Instructor notes what was practised and how well, on their phone | Post-lesson report: per-skill level + rating + notes; works offline | `progress` | 2 |
-| R3.2 | Any instructor sees progress at a glance | Skill matrix (latest level per skill) + last reports on the lesson card | `progress` | 2 |
-| R3.3 | Parent paying sees progress | Guardian portal (read-only progress, lessons, dues) | `progress`, `learners` | 2 |
-| R3.4 | Practice tests on phone | Question bank, mock LL test, category practice | `assessments` | 2 |
-| R3.5 | School knows who is ready for the real test | Readiness board: LL readiness from mock scores, DL readiness from skills + instructor recommendation | `assessments`, `progress` | 2 |
+| R3.1 | Instructor notes what was practised and how well, on their phone | Post-lesson report: per-skill level + rating + notes; works offline | `progress` | P0 |
+| R3.2 | Any instructor sees progress at a glance | Skill matrix (latest level per skill) + last reports on the lesson card | `progress` | P0 |
+| R3.3 | Parent paying sees progress | Guardian portal (read-only progress, lessons, dues) | `progress`, `learners` | P1 |
+| R3.4 | Practice tests on phone | Question bank, mock LL test, category practice | `assessments` | P1 |
+| R3.5 | School knows who is ready for the real test | Readiness board: LL readiness from mock scores, DL readiness from skills + instructor recommendation | `assessments`, `progress` | P1 |
 | **Scene 4 — From learner's licence to test day** |||||
-| R4.1 | Wait ≥ 30 days after LL before DL test; LL expires after 6 months | Rules enforced in service **and** DB trigger; dates computed from settings | `licensing` | 2 |
-| R4.2 | Where every learner stands, documents collected → test passed | Licence journey stages + Kanban board + stage history | `licensing` | 2 |
-| R4.3 | No licence runs out unnoticed | Expiry dashboard + reminders at 30/15/7 days | `licensing`, `jobs` | 2–3 |
-| R4.4 | Test day: the car they practised in | Test-day lesson auto-reserves the enrollment's primary vehicle (fallback: most-used vehicle) | `licensing`, `scheduling` | 2 |
-| R4.5 | Fail → extra lessons + new test date | Fail action: offer billable extra lessons, re-test date ≥ retest gap | `licensing` | 2 |
-| R4.6 | Pass → review request + next course offer | Pass action: review request, upsell enquiry (e.g. Two-Wheeler → Car Learner) | `licensing`, `reviews`, `enquiries` | 2 |
+| R4.1 | Wait ≥ 30 days after LL before DL test; LL expires after 6 months | Rules enforced in service **and** DB trigger; dates computed from settings | `licensing` | P0 |
+| R4.2 | Where every learner stands, documents collected → test passed | Licence journey stages + Kanban board + stage history | `licensing` | P0 |
+| R4.3 | No licence runs out unnoticed | Expiry dashboard + reminders at 30/15/7 days | `licensing`, `jobs` | P1 |
+| R4.4 | Test day: the car they practised in | Test-day lesson auto-reserves the enrollment's primary vehicle (fallback: most-used vehicle) | `licensing`, `scheduling` | P0 |
+| R4.5 | Fail → extra lessons + new test date | Fail action: offer billable extra lessons, re-test date ≥ retest gap | `licensing` | P1 |
+| R4.6 | Pass → review request + next course offer | Pass action: review request, upsell enquiry (e.g. Two-Wheeler → Car Learner) | `licensing`, `reviews`, `enquiries` | P1 |
 | **Scene 5 — "Car 7 won't start!"** |||||
-| R5.1 | Papers, services, fuel costs in one place | Vehicle profile: documents, service log, fuel log, incidents, fines, cost summary | `fleet` | 2 |
-| R5.2 | Reminders before anything falls due | Document expiry and service due (date or km) reminders | `fleet`, `jobs` | 2–3 |
-| R5.3 | Breakdown reaches the right person at once | One-tap breakdown report (instructor) → instant push + SMS to configured fleet contacts | `fleet`, `notifications` | 2–3 |
-| R5.4 | Its lessons move to another car, learners told in time | Breakdown opens a disruption, suggests free same-type vehicles, bulk reassign, notify learners | `scheduling` | 2 |
-| R5.5 | Every fine traced to whoever was driving | Fine offence time is matched to lesson / vehicle usage log → instructor + learner | `fleet` | 2 |
-| R5.6 | Owner sees which cars keep breaking down | Breakdown frequency and cost-per-km per vehicle | `reports` | 3 |
+| R5.1 | Papers, services, fuel costs in one place | Vehicle profile: documents, service log, fuel log, incidents, fines, cost summary | `fleet` | P0 |
+| R5.2 | Reminders before anything falls due | Document expiry and service due (date or km) reminders | `fleet`, `jobs` | P1 |
+| R5.3 | Breakdown reaches the right person at once | One-tap breakdown report (instructor) → instant push + SMS to configured fleet contacts | `fleet`, `notifications` | P0 |
+| R5.4 | Its lessons move to another car, learners told in time | Breakdown opens a disruption, suggests free same-type vehicles, bulk reassign, notify learners | `scheduling` | P0 |
+| R5.5 | Every fine traced to whoever was driving | Fine offence time is matched to lesson / vehicle usage log → instructor + learner | `fleet` | P0 |
+| R5.6 | Owner sees which cars keep breaking down | Breakdown frequency and cost-per-km per vehicle | `reports` | P1 |
 | **Scene 6 — The owner, at the end of the month** |||||
-| R6.1 | Earned how much, from where (courses, extras, licence services, refresher), by cash/card/UPI | Revenue by line type, course and payment method | `billing`, `reports` | 3 |
-| R6.2 | Who still owes us; half on joining, rest before test | Installment plans tied to events (`before_dl_test`), dues ageing | `billing` | 2 |
-| R6.3 | Clear bill with GST; govt fees shown apart from school fee | GST tax invoice (CGST/SGST), government fees as pure-agent lines with no GST, PDF | `billing` | 2 |
-| R6.4 | Instructors paid for hours taught | Payroll periods computed from completed lessons and classes | `payroll` | 3 |
-| R6.5 | Today/week/month: income per course, car running cost, first-try pass rate, enquiry → learner conversion | Owner dashboard | `reports` | 3 |
-| R6.6 | Share these numbers | CSV/PDF export + expiring read-only share link + Web Share | `reports` | 3 |
+| R6.1 | Earned how much, from where (courses, extras, licence services, refresher), by cash/card/UPI | Revenue by line type, course and payment method | `billing`, `reports` | P1 |
+| R6.2 | Who still owes us; half on joining, rest before test | Installment plans tied to events (`before_dl_test`), dues ageing | `billing` | P0 |
+| R6.3 | Clear bill with GST; govt fees shown apart from school fee | GST tax invoice (CGST/SGST), government fees as pure-agent lines with no GST, PDF | `billing` | P0 |
+| R6.4 | Instructors paid for hours taught | Payroll periods computed from completed lessons and classes | `payroll` | P1 |
+| R6.5 | Today/week/month: income per course, car running cost, first-try pass rate, enquiry → learner conversion | Owner dashboard | `reports` | P0 |
+| R6.6 | Share these numbers | CSV/PDF export + expiring read-only share link + Web Share | `reports` | P1 |
+
+### SaaS platform requirements (added beyond the PDF)
+
+| ID | Requirement | Feature | Module(s) | Priority |
+|---|---|---|---|---|
+| S1 | A new school can sign up and start using the product without our help | Public signup → `provisionTenant()` → setup checklist (§3A.6) | `tenants`, `auth` | P0 |
+| S2 | No school can ever read or change another school's data | RLS + composite FKs + path/token tenant match + generated isolation tests (§3A.2) | `core/tenancy`, DB | P0 |
+| S3 | One person can work at, or have children at, several schools | Global users + memberships, school picker, `select-tenant` | `auth` | P0 |
+| S4 | Schools are customers on plans | Plans, limits, feature flags, trial and suspension behaviour (§3A.4–5) | `tenants`, `platform` | P0 |
+| S5 | The SaaS operator can manage schools | Platform admin: list/search, create, suspend, change plan, usage | `platform` | P0 |
+| S6 | Each school runs on its own configuration | Tenant profile, settings, courses and prices, per-tenant numbering, GST identity, timezone | `settings`, `tenants`, `billing` | P0 |
+| S7 | Reminders and jobs run per school at its local time | Tenant fan-out jobs (§10) | `jobs` | P1 |
+| S8 | A school's app feels like its own | Logo, brand colour, school name in messages, public enquiry page | `tenants`, `notifications` | P1 |
 
 ---
 
@@ -116,8 +137,9 @@ Every bold requirement in the problem statement maps to a feature and an owner m
 | `instructor` | 10 instructors | Phone (PWA) |
 | `learner` | Learners | Phone (PWA) |
 | `guardian` | Parent paying for the course | Phone (PWA) |
+| `platform_admin` | SaaS operator (**not** a school role; listed in `platform_admins`, works in `/platform`) | Desktop |
 
-A user can hold several roles (`user_roles` table), for example an owner who also teaches.
+Roles are granted **per school**: a user can hold several roles inside one school (`membership_roles`), for example an owner who also teaches, and can be a member of several schools (`tenant_memberships`), for example a parent with children at two schools. All permissions below apply inside one school only.
 
 ### 3.2 Permission matrix
 
@@ -142,7 +164,7 @@ A user can hold several roles (`user_roles` table), for example an owner who als
 | Reports, dashboard, share | ✓ | ✓ | – | – | – | – |
 | Users, settings, courses | ✓ | ✓ (no owner mgmt) | – | – | – | – |
 
-Permissions live in code (`shared/src/auth/permissions.ts`) as `resource:action:scope` strings mapped from roles. Ownership scopes (`O`, `L`) are checked in services through policy functions.
+Permissions live in code (`shared/src/auth/permissions.ts`) as `resource:action:scope` strings mapped from roles. The `platform_admin` permission set (`tenants:*`, `plans:*`) is separate and never reaches tenant data. Ownership scopes (`O`, `L`) are checked in services through policy functions.
 
 ### 3.3 Use cases
 
@@ -203,6 +225,135 @@ Permissions live in code (`shared/src/auth/permissions.ts`) as `resource:action:
 
 ---
 
+## 3A. Multi-tenancy and SaaS model
+
+The product is a **multi-tenant SaaS for driving schools**. A *tenant* is one driving school. FirstGear is simply tenant #1 and the school the demo is built around; nothing in the code may know its name, prices, fleet size or GSTIN.
+
+### 3A.1 Decisions (confirmed)
+
+| Topic | Decision |
+|---|---|
+| Isolation model | **Shared database, shared schema, `tenant_id` on every tenant-owned table, enforced by Postgres Row-Level Security** (RLS) plus composite foreign keys. Not schema-per-tenant or DB-per-tenant |
+| Tenant in the URL | **Path prefix**: web app `/t/:tenantSlug/...`, API `/api/v1/t/:tenantSlug/...`. No wildcard DNS needed. Custom domains and subdomains are future work |
+| Identity | **Global `users`** (one account per phone/email) + **`tenant_memberships`** with roles per school. One person can belong to several schools |
+| SaaS scope (24 h) | **Light:** self-serve school signup and onboarding, platform super-admin (list, suspend, change plan), plans with limits and feature flags stored and enforced. **Subscription payments are manual** (no gateway) |
+| Region | India-first: GST, RTO, LL/DL rules and Pune-style defaults ship as **per-tenant settings with Indian defaults**. Other countries are out of scope |
+| Branches | One tenant = one school. Multi-branch inside a tenant is out of scope (§15, Q11) |
+
+### 3A.2 Three layers of isolation
+
+A bug in one layer must not leak data. All three exist from day one.
+
+| Layer | Mechanism | Failure it catches |
+|---|---|---|
+| 1. Request | Tenant slug in the path → looked up → caller's active membership checked → access token carries `tid` and must match the path. Middleware puts `tenantId`, `userId`, `roles` in the request context | Wrong school in URL, stolen link, token for school A used on school B |
+| 2. Application | All tenant data access goes through `withTenant(tenantId, tx => …)`. Repositories only receive that `tx`. Controllers and services never get a raw pool | A developer forgetting a `WHERE tenant_id = …` |
+| 3. Database | RLS policy on **every** tenant table (`tenant_id = app.current_tenant_id()`), `FORCE ROW LEVEL SECURITY`, runtime role without `BYPASSRLS`; **composite FKs** `(tenant_id, x_id)` so a row can never point at another school's row; unique constraints prefixed with `tenant_id` | Any bug in layers 1–2, a raw SQL query, a bad join, a forged id in a request body |
+
+**`withTenant` in one paragraph.** It opens a transaction on the `app_runtime` connection and runs `SELECT set_config('app.tenant_id', $1, true)` (transaction-local, so it is safe with the session pooler and also with PgBouncer). If nothing is set, `app.current_tenant_id()` returns `NULL` and every policy matches **zero rows**, so the system fails closed.
+
+**Three database roles** (created in migration `0000`, passwords in env):
+
+| Role | Used by | RLS |
+|---|---|---|
+| `app_migrator` | CI/CD and `pnpm db:migrate` (owns objects) | Owner |
+| `app_runtime` | API and workers for all tenant work (`DATABASE_URL`) | **Enforced** |
+| `app_platform` | Only `modules/platform`, `provisionTenant()` and the job fan-out (`DATABASE_URL_PLATFORM`) | `BYPASSRLS` |
+
+An ESLint boundary rule allows `withPlatform()` to be imported only from those places. Supabase's default `postgres` role bypasses RLS, so it is **never** used by the running app.
+
+**Composite foreign keys.** Every tenant table has `UNIQUE (tenant_id, id)`. References between tenant tables are `FOREIGN KEY (tenant_id, learner_id) REFERENCES learners (tenant_id, id)`. In the DDL of §6.4 they are written as plain `REFERENCES learners(id)` for readability; the Drizzle helper `tenantRef()` generates the composite form (§6.9). Nullable references use `MATCH SIMPLE`, which skips the check when the column is `NULL`.
+
+### 3A.3 Tenant resolution, login and tokens
+
+```
+Learner / staff / guardian                              API
+────────────────────────────────────────────────────────────────────────────
+1. POST /api/v1/auth/otp/request  {phone}               global, rate-limited
+2. POST /api/v1/auth/otp/verify   {phone, code}   →     { accessToken (no tenant), memberships: [{slug, name, roles}] }
+3. one membership  → auto-select;  several → school picker
+4. POST /api/v1/auth/select-tenant {slug}         →     tenant-scoped accessToken { sub, tid, roles }  + refresh cookie
+5. GET  /api/v1/t/:slug/...  (Authorization: Bearer)    middleware: token.tid must equal the school behind :slug
+```
+
+- Staff may use email + password instead of OTP at step 1–2; the rest is identical.
+- **Slug rules:** 3–30 chars, `[a-z0-9-]`, no leading/trailing dash, unique, **reserved words** rejected (`api`, `t`, `platform`, `admin`, `auth`, `login`, `signup`, `app`, `www`, `static`, `assets`, `docs`, `health`, `public`). Only a platform admin can change a slug after creation (links break otherwise).
+- Switching school = step 4 again; the SPA clears its query cache and the service-worker data caches (§9.3).
+- The refresh token is tied to the user, not the school; refresh re-issues the token for the same `tid` and re-checks that the membership is still active.
+- Public pages need no login but still carry the slug: `/t/:slug/enquire`, `/t/:slug/sign/:token`, `/t/:slug/shared/:token`. Tokens in `access_tokens` also carry `tenant_id`, so a link is only valid under its own school.
+
+### 3A.4 Tenant lifecycle and behaviour
+
+| `tenants.status` | Meaning | What the API does |
+|---|---|---|
+| `trialing` | New school, trial window (14 days **[DEFAULT]**) | Full access; banner with days left |
+| `active` | Paying / approved | Full access |
+| `past_due` | Subscription unpaid (set manually by platform admin) | Full access + banner for owner; platform admin decides when to suspend |
+| `suspended` | Blocked by platform admin | Every tenant route returns `403 TENANT_SUSPENDED`, except `GET /me` and the owner's billing/contact page. Background jobs and notifications skip the tenant |
+| `cancelled` | School left | Owner can export data for 30 days (read-only), then data purge job **[DEFAULT]** |
+
+### 3A.5 Plans, limits and feature flags
+
+Table `plans` stores limits and feature flags; `tenants.plan_id` points at one; `tenants.plan_overrides` (jsonb) lets a platform admin grant a custom limit to one school. Enforcement is in services, never only in the UI.
+
+| Plan (**[DEFAULT]** example, prices to be decided, Q16) | Vehicles | Instructors | Active learners | Features |
+|---|---|---|---|---|
+| `starter` | 5 | 3 | 100 | core scheduling, enquiries, learners, billing |
+| `growth` | 25 | 15 | 500 | + payroll, guardian portal, report sharing, push/SMS reminders |
+| `scale` | unlimited | unlimited | unlimited | everything + priority support |
+
+- Creating a vehicle / instructor / learner beyond the limit → `403 PLAN_LIMIT_REACHED` with `{limit, current, plan}`; the UI shows an "Upgrade" message that tells the owner to contact support (manual upgrade by platform admin).
+- Feature-gated routes use `requireFeature('payroll')` → `403 FEATURE_NOT_IN_PLAN`.
+- `v_tenant_usage` (§6.5) gives current usage per tenant for both enforcement and the platform dashboard.
+- FirstGear and the demo school are on `scale` (so the demo never trips a limit); a second demo school on `starter` shows the limit message.
+
+### 3A.6 Onboarding and provisioning
+
+`provisionTenant(input)` is **one idempotent transaction** on `app_platform`, shared by self-serve signup, the platform admin's "create school" and the demo seed.
+
+It creates, in order: user (if the phone/email is new) → `tenants` (slug, plan `starter`, status `trialing`) → `tenant_profile` (name, address, state, optional GSTIN, invoice prefix) → `tenant_memberships` + `membership_roles` (`owner`) → default `settings` rows from the registry → **starter templates** (editable, not locked): the four courses with components and prices from §1, morning/evening `shift_templates`, standard fleet-contact routing → `audit_logs` entry. The platform skills library and question bank are *shared*, not copied.
+
+Self-serve flow (public): `POST /api/v1/public/signup` (phone OTP-verified, slug availability check, honeypot + rate limit) → owner lands in the **setup checklist**: school details → review courses and prices → add vehicles → add instructors and rosters → invite staff → open the public enquiry link.
+
+### 3A.7 Platform admin
+
+A separate area (`/platform` in the web app, `/api/v1/platform/*` in the API) for the SaaS operator, reachable only by users listed in `platform_admins`. It is **not** a tenant role and has no access to tenant screens.
+
+| Capability | Phase |
+|---|---|
+| List and search schools; see status, plan, usage vs limits, created date, last activity | P0 |
+| Create a school (`provisionTenant`), suspend / reactivate, set `past_due`, cancel | P0 |
+| Change plan, set overrides, extend trial | P0 |
+| Reserved-slug / slug rename, view platform audit log | P1 |
+| Impersonate a tenant user ("view as") | **Out of scope** (privacy risk; add later with consent and audit) |
+| Subscription invoicing and payment collection | **Out of scope** (manual) |
+
+### 3A.8 What belongs to the platform and what to the tenant
+
+| Data | Scope |
+|---|---|
+| `users`, `auth_sessions`, `otp_challenges` | Platform (global identity) |
+| `tenants`, `plans`, `platform_admins` | Platform |
+| `skills` (skill catalogue), `questions` / `question_options` (practice-test bank) | **Library:** platform rows (`tenant_id IS NULL`) are visible to all schools; a school can add its own |
+| Everything else: profile, settings, courses, prices, learners, enquiries, fleet, lessons, invoices, payroll, files, notifications, audit, memberships | **Tenant** (`tenant_id NOT NULL`, RLS) |
+
+### 3A.9 Cross-cutting consequences
+
+| Area | What changes for multi-tenancy |
+|---|---|
+| Jobs (§10) | A cron job is a **fan-out**: it selects active/trialing tenants and enqueues one job per tenant with `tenantId` and a `singletonKey` including it. Workers run inside `withTenant`. "18:00 reminders" use each tenant's `timezone` |
+| Files | Object keys are `tenants/<tenantId>/<kind>/<uuid>`; presign/download checks the key prefix against the caller's tenant; storage listing is never exposed |
+| Notifications | Templates render the school's name; SMS/WhatsApp sender IDs are per-tenant settings (platform default if unset). Cost per message tracked later (out of scope) |
+| Search | Fuzzy search always runs through `withTenant`, so it cannot cross schools |
+| Numbers | Learner/enquiry/enrollment codes and invoice/receipt numbers are **per tenant** (`document_sequences` keyed by tenant) |
+| Rate limits & quotas | Per IP **and** per tenant on expensive routes (availability, search, reports); OTP limits per phone |
+| Logging & audit | `tenantId` on every log line and `audit_logs` row; platform actions have `tenant_id NULL` |
+| Caching (frontend) | TanStack Query keys start with `[tenantSlug, …]`; service worker caches keyed by URL (already contains the slug); wiped on school switch and logout |
+| Reports and shares | Aggregations run under RLS; share tokens carry `tenant_id` |
+| Data protection | Each school is the data fiduciary for its learners; the platform is the processor. Learner documents never leave their tenant's key prefix. Tenant export and purge are required for `cancelled` schools |
+
+---
+
 ## 4. Tech stack and decisions
 
 ### 4.1 Frontend: **React + Vite** (not Next.js) — recommendation
@@ -231,7 +382,9 @@ Permissions live in code (`shared/src/auth/permissions.ts`) as `resource:action:
 | DB access | **Drizzle ORM** + `pg` (node-postgres) | Type-safe, SQL-close, supports generated columns and custom SQL migrations (exclusion constraints, triggers, views). Prisma can't model `tstzrange` or exclusion constraints well |
 | Migrations | `drizzle-kit` (generated) + custom SQL migrations | One migration system. **No Supabase migrations, auth, storage, edge functions or PostgREST** |
 | Jobs / scheduling | **pg-boss** | Queue and cron on Postgres; no Redis to run |
-| Auth | Own: JWT access token (15 min) + rotating refresh token (httpOnly cookie, hashed in DB); argon2id; phone OTP for learners/guardians | Not tied to Supabase Auth |
+| Auth | Own: JWT access token (15 min, carries `sub` + `tid` + roles) + rotating refresh token (httpOnly cookie, hashed in DB); argon2id; phone OTP for learners/guardians; global users + per-school memberships | Not tied to Supabase Auth |
+| Multi-tenancy | Shared schema + `tenant_id` + **Postgres RLS** (forced) + composite FKs; `withTenant()` sets `app.tenant_id` per transaction; three DB roles (`app_migrator`, `app_runtime`, `app_platform`) | Isolation enforced by the database, not only by code (§3A) |
+| Tenant routing | `/t/:slug` path prefix in web app and API | No wildcard DNS; one origin for the PWA |
 | File storage | Storage adapter: `local` (dev disk) / `s3` (S3, R2 or MinIO) with presigned URLs | Not tied to Supabase Storage |
 | PDF | PDFKit | Invoices, receipts, agreements, payslips |
 | Push | Web Push (VAPID) via `web-push` | PWA notifications |
@@ -251,8 +404,8 @@ Permissions live in code (`shared/src/auth/permissions.ts`) as `resource:action:
 Supabase is **only a Postgres host** in development. The backend connects with `DATABASE_URL`.
 
 - Use the **direct connection or session pooler** (port 5432) for the app and migrations. The transaction pooler (6543) breaks prepared statements and `LISTEN`, which pg-boss uses.
-- All our objects live in a dedicated schema **`app`**, not `public`. On hosted Supabase, `public` is exposed through the auto-generated REST API to the anon key; `app` is not. Enabling RLS (with no policies) on all tables is extra defence.
-- Prod uses two DB roles: `app_migrator` (DDL, used by CI migrations) and `app_runtime` (DML only, used by the API).
+- All our objects live in a dedicated schema **`app`**, not `public`. On hosted Supabase, `public` is exposed through the auto-generated REST API to the anon key; `app` is not. Tenant isolation uses RLS **with** policies on every tenant table (§3A.2, §6.9).
+- Three DB roles: `app_migrator` (DDL, used by CI migrations), `app_runtime` (DML only, **RLS enforced**, used by the API and workers) and `app_platform` (`BYPASSRLS`, used only by platform admin, tenant provisioning and job fan-out). Supabase's default `postgres` role bypasses RLS and is never used by the running app.
 
 ---
 
@@ -275,9 +428,9 @@ final-hack/
 ├─ docs/
 │  ├─ adr/                      # architecture decision records (short)
 │  └─ api/                      # exported OpenAPI snapshot
-├─ shared/                      # @firstgear/shared
-├─ backend/                     # @firstgear/backend
-└─ frontend/                    # @firstgear/frontend
+├─ shared/                      # @dsms/shared   (scope is a placeholder until the product name is chosen, Q15)
+├─ backend/                     # @dsms/backend
+└─ frontend/                    # @dsms/frontend
 ```
 
 ### 5.2 `shared/` — contracts used by both sides
@@ -286,9 +439,11 @@ final-hack/
 shared/src/
 ├─ enums.ts            # every enum as `as const` arrays → Drizzle pgEnum + Zod enum (single source)
 ├─ constants.ts        # defaults: durations, cancellation window, GST rate bps
+├─ settings-registry.ts # every setting key: Zod type + default (copied into a school at provisioning)
+├─ tenancy.ts          # slug rules, reserved slugs, plan limit/feature keys, tenant status helpers
 ├─ auth/permissions.ts # role → permission map
 ├─ money.ts            # paise helpers, GST split, rounding (integer maths only)
-├─ time.ts             # IST helpers (Asia/Kolkata), slot maths
+├─ time.ts             # timezone helpers (tenant tz, default Asia/Kolkata), slot maths
 ├─ errors.ts           # error code catalogue (SLOT_CONFLICT, ENTITLEMENT_EXHAUSTED, …)
 └─ schemas/            # Zod request/response schemas per module
    ├─ enquiries.ts  learners.ts  enrollments.ts  scheduling.ts  progress.ts
@@ -310,12 +465,13 @@ backend/
 │  │  ├─ middleware/            # requestId, auth (JWT), requirePermission, validate(zod),
 │  │  │                         # rateLimit, idempotency, errorHandler, notFound
 │  │  ├─ errors/                # AppError, DB error mapper (23P01 → 409 SLOT_CONFLICT, 23505 → 409)
-│  │  ├─ context/               # AsyncLocalStorage request context (user, requestId)
+│  │  ├─ context/               # AsyncLocalStorage request context (user, tenant, requestId)
+│  │  ├─ tenancy/               # tenant resolver middleware (/t/:slug), status + plan guards, requireFeature, limit checks
 │  │  ├─ logger.ts
 │  │  ├─ events/                # in-process domain events + transactional outbox writer
 │  │  └─ audit/                 # audit.log(tx, {...})
 │  ├─ db/
-│  │  ├─ client.ts              # pg Pool + drizzle instance, withTransaction(tx => …)
+│  │  ├─ client.ts              # pg pools + drizzle; withTenant(tenantId, tx => …), withUser(), withPlatform() (restricted import)
 │  │  ├─ schema.ts              # re-exports all module schemas
 │  │  ├─ types.ts               # tstzrange customType, money column helper
 │  │  ├─ migrations/            # drizzle-kit output + custom SQL (constraints, triggers, views)
@@ -329,9 +485,11 @@ backend/
 │  │  └─ pdf/      (invoice.ts, receipt.ts, agreement.ts, payslip.ts, report.ts)
 │  ├─ jobs/                     # pg-boss bootstrap, cron schedules, workers (see §10)
 │  └─ modules/
-│     ├─ auth/                  # login, OTP, refresh, logout, invites
+│     ├─ auth/                  # login, OTP, refresh, logout, invites, memberships, select-tenant
 │     ├─ users/                 # staff user admin, roles
-│     ├─ settings/              # school profile, settings registry
+│     ├─ tenants/               # signup, provisionTenant(), tenant profile, plan limits, usage
+│     ├─ platform/              # platform admin: schools, plans, suspend, overrides (app_platform role only)
+│     ├─ settings/              # tenant settings registry
 │     ├─ files/                 # upload/presign, metadata
 │     ├─ enquiries/
 │     ├─ learners/              # learners, addresses, guardians, search, timeline
@@ -380,10 +538,11 @@ scheduling/
 **Rules**
 1. Layering: `routes → controller → service → repository`. Controllers never touch the DB; repositories never hold business rules.
 2. Modules talk only through each other's `index.ts`. No importing another module's repository. Enforced by `eslint-plugin-boundaries`.
-3. Every write that touches more than one table runs in `withTransaction`, and `tx` is passed down.
+3. Every write that touches more than one table runs inside `withTenant`, and `tx` is passed down.
 4. Side effects (notifications, PDFs) go through domain events → transactional outbox → pg-boss worker, so a failed SMS never rolls back a booking.
 5. Money is integer **paise** (`bigint`) everywhere; never floats.
-6. Time: store `timestamptz` (UTC). Business rules (operating hours, "tomorrow", IST dates) are computed in `Asia/Kolkata` with `date-fns-tz`.
+6. Time: store `timestamptz` (UTC). Business rules (operating hours, "tomorrow", business dates) are computed in the **tenant's timezone** (`tenant_profile.timezone`, `Asia/Kolkata` for Indian schools) with `date-fns-tz`.
+7. Tenancy: no code outside `db/client.ts` touches a raw pool; `withPlatform()` is importable only from `modules/platform`, `modules/tenants` (provisioning) and `jobs/fanout` (ESLint boundary rule). Tenant id always comes from the request context, never from a request body. Every new table is tenant-scoped unless it is on the global/library allow-list (§6.9).
 
 ### 5.4 `frontend/` — feature-first
 
@@ -395,9 +554,9 @@ frontend/
 └─ src/
    ├─ main.tsx
    ├─ app/
-   │  ├─ App.tsx  providers.tsx  router.tsx
+   │  ├─ App.tsx  providers.tsx  router.tsx   # routes: /t/:slug/* (school), /platform/*, public
    │  ├─ layouts/               # PublicLayout, StaffLayout (sidebar), MobileLayout (bottom tabs)
-   │  └─ guards/                # RequireAuth, RequireRole
+   │  └─ guards/                # RequireAuth, RequireRole, RequireTenant (slug/status/plan), RequirePlatformAdmin
    ├─ features/
    │  ├─ auth/
    │  │  ├─ api/                # TanStack Query hooks: useLogin, useRequestOtp…
@@ -405,6 +564,8 @@ frontend/
    │  │  ├─ pages/
    │  │  ├─ store.ts            # Zustand: session
    │  │  └─ index.ts            # public exports
+   │  ├─ tenants/               # signup, onboarding wizard, setup checklist, school picker, plan/usage banners
+   │  ├─ platform/              # platform admin UI: schools table, plans, usage
    │  ├─ enquiries/  learners/  documents/  enrollments/
    │  ├─ scheduling/            # day grid, booking flow, disruption center
    │  ├─ instructors/  fleet/  progress/  assessments/  licensing/
@@ -415,10 +576,10 @@ frontend/
    │  └─ common/                # DataTable, PageHeader, EmptyState, ErrorState, MoneyText,
    │                            # DateTimeText, StatusBadge, ConfirmDialog, CameraCapture, SignaturePad
    ├─ lib/
-   │  ├─ api-client.ts          # fetch wrapper: base URL, auth header, refresh-on-401, error envelope
+   │  ├─ api-client.ts          # fetch wrapper: base URL + /t/:slug, auth header, refresh-on-401, error envelope
    │  ├─ query-client.ts
    │  ├─ permissions.ts         # uses shared permission map
-   │  └─ format.ts              # ₹ formatting, IST dates
+   │  └─ format.ts              # ₹ formatting, tenant-timezone dates
    ├─ pwa/
    │  ├─ sw.ts                  # service worker: precache, runtime caching, push, background sync
    │  ├─ register.ts  install-prompt.tsx  push.ts
@@ -438,8 +599,9 @@ Features import each other only through `index.ts` (same boundary lint rule).
 | Concern | Convention |
 |---|---|
 | Schema | `app` |
+| Tenancy | Every business table has `tenant_id uuid NOT NULL` (macro `/* TENANT */`), **forced RLS**, composite FKs `(tenant_id, x_id)`, and unique keys prefixed with `tenant_id`. Global tables: `tenants`, `plans`, `platform_admins`, `users`, `auth_sessions`, `otp_challenges`. Library tables (`skills`, `questions`, `question_options`) have nullable `tenant_id`. Full rules: §6.9 |
 | Naming | `snake_case`, plural table names, singular columns; FK = `<entity>_id`; constraints named `<table>_<cols>_<type>` |
-| Primary keys | `uuid DEFAULT gen_random_uuid()`. Human-readable codes where people quote them (`FG-L-000123`, `FG-ENQ-…`, invoice numbers) from sequences |
+| Primary keys | `uuid DEFAULT gen_random_uuid()`. Human-readable codes where people quote them (`L-000123`, `ENQ-000123`, invoice numbers) come from **per-tenant** counters (`document_sequences`), never global sequences |
 | Timestamps | `timestamptz`, UTC. Every mutable table has `created_at`, `updated_at` (trigger `set_updated_at`), `created_by`, `updated_by` → written below as `/* AUDIT */` |
 | Soft delete | `deleted_at` on master data (users, learners, instructors, vehicles, courses). **Financial and history tables are never deleted** (void / reverse instead) |
 | Money | `bigint` paise with `CHECK (>= 0)`; GST rate in basis points (`1800` = 18%) |
@@ -459,7 +621,12 @@ Extensions: `citext`, `btree_gist` (uuid `=` inside GiST exclusion constraints),
 
 ```mermaid
 erDiagram
-  users ||--o{ user_roles : has
+  tenants ||--|| tenant_profile : describes
+  plans ||--o{ tenants : "limits for"
+  tenants ||--o{ tenant_memberships : has
+  users ||--o{ tenant_memberships : "belongs to schools via"
+  tenant_memberships ||--o{ membership_roles : grants
+  tenants ||--o{ learners : "owns (and every other tenant table)"
   users ||--o| instructors : "is"
   users ||--o| learners : "may log in as"
   users ||--o| guardians : "may log in as"
@@ -507,6 +674,8 @@ erDiagram
 -- Identity & access
 CREATE TYPE user_role              AS ENUM ('owner','manager','office_staff','instructor','learner','guardian');
 CREATE TYPE user_status            AS ENUM ('invited','active','suspended','deactivated');
+CREATE TYPE tenant_status          AS ENUM ('trialing','active','past_due','suspended','cancelled');  -- tenants (a school)
+CREATE TYPE membership_status      AS ENUM ('invited','active','suspended','removed');               -- user ↔ school
 CREATE TYPE gender                 AS ENUM ('female','male','other','undisclosed');
 CREATE TYPE gender_preference      AS ENUM ('any','female','male');
 CREATE TYPE preferred_language     AS ENUM ('en','mr','hi');
@@ -633,6 +802,7 @@ CREATE TYPE audit_action           AS ENUM ('create','update','delete','status_c
 
 `/* AUDIT */` = `created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), created_by uuid REFERENCES users(id), updated_by uuid REFERENCES users(id)`.
 `id` = `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`.
+`/* TENANT */` = `tenant_id uuid NOT NULL REFERENCES tenants(id)` as the first column of every tenant-owned table (rules in §6.9). Tables in this section that show an explicit `tenant_id` (settings, skills, questions, audit_logs, …) are the exceptions; `users`, `auth_sessions`, `otp_challenges` are global.
 
 #### 6.4.1 Identity, access, settings, files
 
@@ -655,13 +825,32 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX users_email_uq ON users (email) WHERE deleted_at IS NULL AND email IS NOT NULL;
 CREATE UNIQUE INDEX users_phone_uq ON users (phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
 
-CREATE TABLE user_roles (
-  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role       user_role NOT NULL,
+-- `users` is GLOBAL (one identity per phone/email across all schools). What a person may do in a school
+-- lives in tenant_memberships + membership_roles. A guardian with children at two schools, or an
+-- instructor teaching at two schools, logs in once and picks the school.
+CREATE TABLE tenant_memberships (
+  tenant_id    uuid NOT NULL REFERENCES tenants(id),
+  user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status       membership_status NOT NULL DEFAULT 'invited',
+  invited_by   uuid REFERENCES users(id),
+  joined_at    timestamptz,
+  last_active_at timestamptz,
+  /* AUDIT */,
+  PRIMARY KEY (tenant_id, user_id),
+  CHECK (status <> 'active' OR joined_at IS NOT NULL)
+);
+CREATE INDEX tenant_memberships_user_idx ON tenant_memberships (user_id) WHERE status = 'active';   -- "which schools can I open?"
+
+CREATE TABLE membership_roles (
+  tenant_id  uuid NOT NULL,
+  user_id    uuid NOT NULL,
+  role       user_role NOT NULL,                       -- owner, manager, office_staff, instructor, learner, guardian
   granted_at timestamptz NOT NULL DEFAULT now(),
   granted_by uuid REFERENCES users(id),
-  PRIMARY KEY (user_id, role)
+  PRIMARY KEY (tenant_id, user_id, role),
+  FOREIGN KEY (tenant_id, user_id) REFERENCES tenant_memberships (tenant_id, user_id) ON DELETE CASCADE
 );
+-- Invariant (trigger): every tenant keeps at least one active 'owner' membership.
 
 CREATE TABLE auth_sessions (                -- one row per refresh token (rotation chain = family_id)
   id,
@@ -689,6 +878,7 @@ CREATE TABLE otp_challenges (
 CREATE INDEX otp_challenges_lookup_idx ON otp_challenges (destination, purpose, created_at DESC);
 
 CREATE TABLE access_tokens (                -- invites, agreement-signing links, report share links
+  /* TENANT */,
   id,
   purpose     token_purpose NOT NULL,
   token_hash  text NOT NULL UNIQUE,
@@ -703,6 +893,7 @@ CREATE TABLE access_tokens (                -- invites, agreement-signing links,
 );
 
 CREATE TABLE files (
+  /* TENANT */,
   id,
   provider        storage_provider NOT NULL,
   bucket          text NOT NULL,
@@ -717,28 +908,33 @@ CREATE TABLE files (
   UNIQUE (provider, bucket, object_key)
 );
 
-CREATE TABLE school_profile (               -- single row
-  id            smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+CREATE TABLE tenant_profile (               -- one row per school (replaces the old single-row school_profile)
+  tenant_id     uuid PRIMARY KEY REFERENCES tenants(id),
   legal_name    text NOT NULL,
   display_name  text NOT NULL,
   gstin         varchar(15) CHECK (gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'),
-  state_code    char(2) NOT NULL DEFAULT '27',            -- Maharashtra
+  state_code    char(2) NOT NULL,                         -- GST state code of the school ('27' = Maharashtra); drives CGST/SGST vs IGST
   address       text NOT NULL,
+  city          text, pincode char(6),
   phone         varchar(16), email citext,
-  timezone      text NOT NULL DEFAULT 'Asia/Kolkata',
+  timezone      text NOT NULL DEFAULT 'Asia/Kolkata',     -- IST for every Indian school; used by jobs and "tomorrow" logic
+  brand_colour  char(7) CHECK (brand_colour ~ '^#[0-9A-Fa-f]{6}$'),
   logo_file_id  uuid REFERENCES files(id),
+  invoice_prefix varchar(8) NOT NULL,                     -- e.g. 'FG' → FG/2026-27/INV/000123; unique per tenant
   updated_at    timestamptz NOT NULL DEFAULT now(), updated_by uuid REFERENCES users(id)
 );
 
-CREATE TABLE settings (                     -- typed in code by a Zod registry; validated on write
-  key         text PRIMARY KEY CHECK (key ~ '^[a-z_]+(\.[a-z_]+)+$'),
+CREATE TABLE settings (                     -- per tenant; typed in code by a Zod registry; validated on write
+  tenant_id   uuid NOT NULL REFERENCES tenants(id),
+  key         text NOT NULL CHECK (key ~ '^[a-z_]+(\.[a-z_]+)+$'),
   value       jsonb NOT NULL,
   description text,
-  updated_at  timestamptz NOT NULL DEFAULT now(), updated_by uuid REFERENCES users(id)
+  updated_at  timestamptz NOT NULL DEFAULT now(), updated_by uuid REFERENCES users(id),
+  PRIMARY KEY (tenant_id, key)
 );
 ```
 
-Seeded settings keys (defaults):
+Settings keys and their defaults. The defaults live in code (`shared/src/settings-registry.ts`) and are **copied into each new tenant when it is provisioned** (§3A.6); every school can then change its own values. A missing row falls back to the code default.
 
 | Key | Default | Used by |
 |---|---|---|
@@ -760,13 +956,14 @@ Seeded settings keys (defaults):
 | `reminders.vehicle_doc_days` | `[30,15,7,1]` | jobs |
 | `reminders.licence_expiry_days` | `[30,15,7]` | jobs |
 | `reminders.lesson_reminder_time` | `"18:00"` | jobs |
-| `routing.vehicle_breakdown_user_ids` | `[]` (seed: manager) | breakdown alerts |
+| `routing.vehicle_breakdown_user_ids` | `[]` (provisioning sets the owner) | breakdown alerts |
 | `payroll.test_day_duty_paise` | `30000` **[DEFAULT]** | payroll |
 
 #### 6.4.2 Instructors
 
 ```sql
 CREATE TABLE instructors (
+  /* TENANT */,
   id,
   user_id                     uuid NOT NULL UNIQUE REFERENCES users(id),
   employee_code               varchar(20) NOT NULL UNIQUE,
@@ -783,12 +980,14 @@ CREATE TABLE instructors (
 );
 
 CREATE TABLE instructor_vehicle_qualifications (
+  /* TENANT */,
   instructor_id uuid NOT NULL REFERENCES instructors(id) ON DELETE CASCADE,
   vehicle_type  vehicle_type NOT NULL,
   PRIMARY KEY (instructor_id, vehicle_type)
 );
 
 CREATE TABLE instructor_pay_rates (
+  /* TENANT */,
   id,
   instructor_id     uuid NOT NULL REFERENCES instructors(id),
   hourly_rate_paise bigint NOT NULL CHECK (hourly_rate_paise > 0),
@@ -799,6 +998,7 @@ CREATE TABLE instructor_pay_rates (
 );
 
 CREATE TABLE shift_templates (              -- seed: MORNING 06:00–13:00, EVENING 13:00–20:00
+  /* TENANT */,
   id,
   code       varchar(20) NOT NULL UNIQUE,
   name       text NOT NULL,
@@ -808,6 +1008,7 @@ CREATE TABLE shift_templates (              -- seed: MORNING 06:00–13:00, EVEN
 );
 
 CREATE TABLE instructor_shift_assignments (  -- weekly roster with validity range
+  /* TENANT */,
   id,
   instructor_id     uuid NOT NULL REFERENCES instructors(id),
   shift_template_id uuid NOT NULL REFERENCES shift_templates(id),
@@ -820,6 +1021,7 @@ CREATE TABLE instructor_shift_assignments (  -- weekly roster with validity rang
 );
 
 CREATE TABLE instructor_leaves (
+  /* TENANT */,
   id,
   instructor_id uuid NOT NULL REFERENCES instructors(id),
   leave_type    leave_type NOT NULL,
@@ -840,6 +1042,7 @@ CREATE INDEX instructor_leaves_instructor_time_idx ON instructor_leaves (instruc
 
 ```sql
 CREATE TABLE vehicles (
+  /* TENANT */,
   id,
   display_name         varchar(30) NOT NULL UNIQUE,         -- "Car 7", "Scooter 3", "Simulator 1"
   vehicle_type         vehicle_type NOT NULL,
@@ -863,6 +1066,7 @@ CREATE UNIQUE INDEX vehicles_registration_uq ON vehicles (registration_number)
   WHERE deleted_at IS NULL AND registration_number IS NOT NULL;
 
 CREATE TABLE vehicle_documents (            -- history kept; "current" = latest expires_on per type
+  /* TENANT */,
   id,
   vehicle_id      uuid NOT NULL REFERENCES vehicles(id),
   document_type   vehicle_document_type NOT NULL,
@@ -879,6 +1083,7 @@ CREATE INDEX vehicle_documents_expiry_idx ON vehicle_documents (expires_on);
 CREATE INDEX vehicle_documents_vehicle_type_idx ON vehicle_documents (vehicle_id, document_type, expires_on DESC);
 
 CREATE TABLE vehicle_incidents (            -- breakdowns, accidents, damage
+  /* TENANT */,
   id,
   vehicle_id        uuid NOT NULL REFERENCES vehicles(id),
   incident_type     incident_type NOT NULL,
@@ -900,6 +1105,7 @@ CREATE TABLE vehicle_incidents (            -- breakdowns, accidents, damage
 CREATE INDEX vehicle_incidents_vehicle_idx ON vehicle_incidents (vehicle_id, reported_at DESC);
 
 CREATE TABLE vehicle_service_records (
+  /* TENANT */,
   id,
   vehicle_id            uuid NOT NULL REFERENCES vehicles(id),
   service_type          service_type NOT NULL,
@@ -922,6 +1128,7 @@ CREATE TABLE vehicle_service_records (
 CREATE INDEX vehicle_service_due_idx ON vehicle_service_records (next_due_on) WHERE status = 'completed';
 
 CREATE TABLE fuel_logs (
+  /* TENANT */,
   id,
   vehicle_id      uuid NOT NULL REFERENCES vehicles(id),
   filled_at       timestamptz NOT NULL,
@@ -937,6 +1144,7 @@ CREATE TABLE fuel_logs (
 CREATE INDEX fuel_logs_vehicle_time_idx ON fuel_logs (vehicle_id, filled_at DESC);
 
 CREATE TABLE vehicle_usage_logs (           -- non-lesson use (RTO trips, service runs) so fines can be traced
+  /* TENANT */,
   id,
   vehicle_id        uuid NOT NULL REFERENCES vehicles(id),
   driver_user_id    uuid NOT NULL REFERENCES users(id),
@@ -951,6 +1159,7 @@ CREATE TABLE vehicle_usage_logs (           -- non-lesson use (RTO trips, servic
 );
 
 CREATE TABLE traffic_fines (
+  /* TENANT */,
   id,
   vehicle_id               uuid NOT NULL REFERENCES vehicles(id),
   challan_number           varchar(40) NOT NULL UNIQUE,
@@ -980,10 +1189,10 @@ CREATE INDEX traffic_fines_vehicle_time_idx ON traffic_fines (vehicle_id, offenc
 #### 6.4.4 CRM, learners, guardians, documents
 
 ```sql
-CREATE SEQUENCE enquiry_code_seq;
 CREATE TABLE enquiries (
+  /* TENANT */,
   id,
-  code                        varchar(20) NOT NULL UNIQUE DEFAULT ('FG-ENQ-' || lpad(nextval('enquiry_code_seq')::text, 6, '0')),
+  code                        varchar(24) NOT NULL,           -- 'ENQ-000123' from next_tenant_code(tenant, 'ENQ'); UNIQUE (tenant_id, code)
   full_name                   text NOT NULL,
   phone                       varchar(16) NOT NULL CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),
   alt_phone                   varchar(16),
@@ -1018,6 +1227,7 @@ CREATE INDEX enquiries_phone_trgm ON enquiries USING gin (phone gin_trgm_ops);
 CREATE INDEX enquiries_name_trgm  ON enquiries USING gin (full_name gin_trgm_ops);
 
 CREATE TABLE enquiry_activities (
+  /* TENANT */,
   id,
   enquiry_id        uuid NOT NULL REFERENCES enquiries(id) ON DELETE CASCADE,
   activity_type     enquiry_activity_type NOT NULL,
@@ -1029,10 +1239,10 @@ CREATE TABLE enquiry_activities (
 );
 CREATE INDEX enquiry_activities_enquiry_idx ON enquiry_activities (enquiry_id, performed_at DESC);
 
-CREATE SEQUENCE learner_code_seq;
 CREATE TABLE learners (
+  /* TENANT */,
   id,
-  code                        varchar(20) NOT NULL UNIQUE DEFAULT ('FG-L-' || lpad(nextval('learner_code_seq')::text, 6, '0')),
+  code                        varchar(24) NOT NULL,           -- 'L-000123' from next_tenant_code(tenant, 'L'); UNIQUE (tenant_id, code)
   user_id                     uuid UNIQUE REFERENCES users(id),   -- NULL until invited to the app
   full_name                   text NOT NULL,
   date_of_birth               date,                                -- required before enrollment (age check in service)
@@ -1057,6 +1267,7 @@ CREATE INDEX learners_phone_trgm ON learners USING gin (phone gin_trgm_ops)     
 CREATE INDEX learners_status_idx ON learners (status) WHERE deleted_at IS NULL;
 
 CREATE TABLE learner_addresses (
+  /* TENANT */,
   id,
   learner_id        uuid NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
   label             address_label NOT NULL DEFAULT 'home',
@@ -1070,6 +1281,7 @@ CREATE TABLE learner_addresses (
 CREATE UNIQUE INDEX learner_addresses_one_default_uq ON learner_addresses (learner_id) WHERE is_default_pickup;
 
 CREATE TABLE guardians (
+  /* TENANT */,
   id,
   user_id   uuid UNIQUE REFERENCES users(id),
   full_name text NOT NULL,
@@ -1080,6 +1292,7 @@ CREATE TABLE guardians (
 CREATE UNIQUE INDEX guardians_phone_uq ON guardians (phone) WHERE deleted_at IS NULL;
 
 CREATE TABLE learner_guardians (
+  /* TENANT */,
   learner_id         uuid NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
   guardian_id        uuid NOT NULL REFERENCES guardians(id) ON DELETE CASCADE,
   relationship       guardian_relationship NOT NULL,
@@ -1091,6 +1304,7 @@ CREATE TABLE learner_guardians (
 );
 
 CREATE TABLE learner_documents (
+  /* TENANT */,
   id,
   learner_id             uuid NOT NULL REFERENCES learners(id),
   document_type          document_type NOT NULL,
@@ -1112,6 +1326,7 @@ CREATE INDEX learner_documents_learner_idx ON learner_documents (learner_id, doc
 
 ```sql
 CREATE TABLE courses (
+  /* TENANT */,
   id,
   code                       varchar(30) NOT NULL UNIQUE,     -- TWO_WHEELER, CAR_LEARNER, CAR_LICENCE, REFRESHER
   name                       text NOT NULL,
@@ -1132,6 +1347,7 @@ CREATE TABLE courses (
 );
 
 CREATE TABLE course_price_history (         -- owner/manager can change prices at any time; history kept
+  /* TENANT */,
   id,
   course_id                uuid NOT NULL REFERENCES courses(id),
   price_paise              bigint NOT NULL CHECK (price_paise >= 0),
@@ -1147,6 +1363,7 @@ CREATE TABLE course_price_history (         -- owner/manager can change prices a
 -- so a price change applies to new enrollments only.
 
 CREATE TABLE course_components (
+  /* TENANT */,
   id,
   course_id        uuid NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   component_type   course_component_type NOT NULL,
@@ -1155,10 +1372,10 @@ CREATE TABLE course_components (
   UNIQUE (course_id, component_type)
 );
 
-CREATE SEQUENCE enrollment_code_seq;
 CREATE TABLE enrollments (
+  /* TENANT */,
   id,
-  code                     varchar(20) NOT NULL UNIQUE DEFAULT ('FG-E-' || lpad(nextval('enrollment_code_seq')::text, 6, '0')),
+  code                     varchar(24) NOT NULL,              -- 'E-000123' from next_tenant_code(tenant, 'E'); UNIQUE (tenant_id, code)
   learner_id               uuid NOT NULL REFERENCES learners(id),
   course_id                uuid NOT NULL REFERENCES courses(id),
   status                   enrollment_status NOT NULL DEFAULT 'draft',
@@ -1191,6 +1408,7 @@ CREATE UNIQUE INDEX enrollments_one_open_per_course_uq ON enrollments (learner_i
 CREATE INDEX enrollments_learner_idx ON enrollments (learner_id);
 
 CREATE TABLE enrollment_entitlements (      -- snapshot of course_components at enrollment
+  /* TENANT */,
   id,
   enrollment_id    uuid NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE,
   component_type   course_component_type NOT NULL,
@@ -1200,6 +1418,7 @@ CREATE TABLE enrollment_entitlements (      -- snapshot of course_components at 
 );
 
 CREATE TABLE enrollment_agreements (
+  /* TENANT */,
   id,
   enrollment_id         uuid NOT NULL UNIQUE REFERENCES enrollments(id),
   template_version      varchar(20) NOT NULL,
@@ -1220,6 +1439,7 @@ CREATE TABLE enrollment_agreements (
 );
 
 CREATE TABLE enrollment_installments (       -- "half on joining, rest before test"
+  /* TENANT */,
   id,
   enrollment_id uuid NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE,
   sequence_no   smallint NOT NULL CHECK (sequence_no > 0),
@@ -1239,6 +1459,7 @@ CREATE TABLE enrollment_installments (       -- "half on joining, rest before te
 
 ```sql
 CREATE TABLE lessons (
+  /* TENANT */,
   id,
   lesson_type         lesson_type NOT NULL,
   status              lesson_status NOT NULL DEFAULT 'scheduled',
@@ -1288,6 +1509,7 @@ CREATE INDEX lessons_upcoming_idx        ON lessons (starts_at) WHERE status = '
 
 -- One row per (blocked resource, blocking thing). Every conflict check in the system resolves here.
 CREATE TABLE resource_reservations (
+  /* TENANT */,
   id,
   instructor_id       uuid REFERENCES instructors(id),
   vehicle_id          uuid REFERENCES vehicles(id),
@@ -1321,6 +1543,7 @@ CREATE INDEX resource_reservations_lesson_idx ON resource_reservations (lesson_i
 CREATE INDEX resource_reservations_during_gist ON resource_reservations USING gist (during) WHERE is_active;
 
 CREATE TABLE lesson_events (                 -- lesson history: who moved what, when, why
+  /* TENANT */,
   id,
   lesson_id     uuid NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
   event_type    lesson_event_type NOT NULL,
@@ -1332,6 +1555,7 @@ CREATE TABLE lesson_events (                 -- lesson history: who moved what, 
 CREATE INDEX lesson_events_lesson_idx ON lesson_events (lesson_id, created_at);
 
 CREATE TABLE class_sessions (                -- group classes: theory, road signs
+  /* TENANT */,
   id,
   class_type    class_type NOT NULL,
   title         text NOT NULL,
@@ -1345,6 +1569,7 @@ CREATE TABLE class_sessions (                -- group classes: theory, road sign
 );
 
 CREATE TABLE class_attendances (
+  /* TENANT */,
   class_session_id uuid NOT NULL REFERENCES class_sessions(id) ON DELETE CASCADE,
   learner_id       uuid NOT NULL REFERENCES learners(id),
   enrollment_id    uuid NOT NULL REFERENCES enrollments(id),
@@ -1355,6 +1580,7 @@ CREATE TABLE class_attendances (
 );
 
 CREATE TABLE disruptions (                   -- "instructor called in sick", "Car 7 won't start"
+  /* TENANT */,
   id,
   disruption_type     disruption_type NOT NULL,
   status              disruption_status NOT NULL DEFAULT 'open',
@@ -1368,6 +1594,7 @@ CREATE TABLE disruptions (                   -- "instructor called in sick", "Ca
 );
 
 CREATE TABLE disruption_impacts (
+  /* TENANT */,
   disruption_id uuid NOT NULL REFERENCES disruptions(id) ON DELETE CASCADE,
   lesson_id     uuid NOT NULL REFERENCES lessons(id),
   resolution    impact_resolution NOT NULL DEFAULT 'pending',
@@ -1384,8 +1611,9 @@ CREATE TABLE disruption_impacts (
 #### 6.4.7 Progress and assessments
 
 ```sql
-CREATE TABLE skills (                        -- seed ~12 car skills, ~8 scooter skills
-  id,
+CREATE TABLE skills (                        -- tenant_id NULL = platform library (~12 car, ~8 scooter skills) visible to every school;
+  id,                                          -- a school may add its own (tenant_id = its id). RLS: SELECT NULL or own; write own only.
+  tenant_id        uuid REFERENCES tenants(id),
   code             varchar(40) NOT NULL UNIQUE,   -- car.hill_start, car.reverse_parking, scooter.balance…
   name             text NOT NULL,
   category         skill_category NOT NULL,
@@ -1397,6 +1625,7 @@ CREATE TABLE skills (                        -- seed ~12 car skills, ~8 scooter 
 );
 
 CREATE TABLE lesson_reports (
+  /* TENANT */,
   id,
   lesson_id                 uuid NOT NULL UNIQUE REFERENCES lessons(id),
   instructor_id             uuid NOT NULL REFERENCES instructors(id),
@@ -1412,6 +1641,7 @@ CREATE TABLE lesson_reports (
 );
 
 CREATE TABLE lesson_skill_assessments (
+  /* TENANT */,
   lesson_report_id uuid NOT NULL REFERENCES lesson_reports(id) ON DELETE CASCADE,
   skill_id         uuid NOT NULL REFERENCES skills(id),
   level            skill_level NOT NULL,
@@ -1419,8 +1649,9 @@ CREATE TABLE lesson_skill_assessments (
   PRIMARY KEY (lesson_report_id, skill_id)
 );
 
-CREATE TABLE questions (
+CREATE TABLE questions (                     -- same pattern: platform question bank (NULL) + school-specific questions
   id,
+  tenant_id     uuid REFERENCES tenants(id),
   category      question_category NOT NULL,
   language      preferred_language NOT NULL DEFAULT 'en',
   question_text text NOT NULL,
@@ -1433,6 +1664,7 @@ CREATE TABLE questions (
 
 CREATE TABLE question_options (
   id,
+  tenant_id   uuid REFERENCES tenants(id),         -- copied from the question; NULL for platform questions
   question_id uuid NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
   option_text text NOT NULL,
   is_correct  boolean NOT NULL DEFAULT false,
@@ -1441,6 +1673,7 @@ CREATE TABLE question_options (
 CREATE UNIQUE INDEX question_options_one_correct_uq ON question_options (question_id) WHERE is_correct;
 
 CREATE TABLE practice_attempts (
+  /* TENANT */,
   id,
   learner_id     uuid NOT NULL REFERENCES learners(id),
   mode           practice_mode NOT NULL,
@@ -1459,6 +1692,7 @@ CREATE TABLE practice_attempts (
 CREATE INDEX practice_attempts_learner_idx ON practice_attempts (learner_id, started_at DESC);
 
 CREATE TABLE practice_attempt_answers (
+  /* TENANT */,
   attempt_id         uuid NOT NULL REFERENCES practice_attempts(id) ON DELETE CASCADE,
   question_id        uuid NOT NULL REFERENCES questions(id),
   position           smallint NOT NULL,
@@ -1474,6 +1708,7 @@ CREATE TABLE practice_attempt_answers (
 
 ```sql
 CREATE TABLE licences (                      -- LLs and DLs, from us or held already (refresher learners)
+  /* TENANT */,
   id,
   learner_id      uuid NOT NULL REFERENCES learners(id),
   kind            licence_kind NOT NULL,
@@ -1491,6 +1726,7 @@ CREATE TABLE licences (                      -- LLs and DLs, from us or held alr
 CREATE INDEX licences_expiry_active_idx ON licences (expires_on) WHERE status = 'active';
 
 CREATE TABLE licence_journeys (              -- one per learner per licence class: documents → licence issued
+  /* TENANT */,
   id,
   learner_id            uuid NOT NULL REFERENCES learners(id),
   enrollment_id         uuid REFERENCES enrollments(id),
@@ -1512,6 +1748,7 @@ CREATE UNIQUE INDEX licence_journeys_open_uq ON licence_journeys (learner_id, li
 CREATE INDEX licence_journeys_stage_idx ON licence_journeys (stage);
 
 CREATE TABLE licence_journey_events (
+  /* TENANT */,
   id,
   journey_id uuid NOT NULL REFERENCES licence_journeys(id) ON DELETE CASCADE,
   from_stage licence_stage, to_stage licence_stage NOT NULL,
@@ -1521,6 +1758,7 @@ CREATE TABLE licence_journey_events (
 );
 
 CREATE TABLE rto_tests (
+  /* TENANT */,
   id,
   journey_id         uuid NOT NULL REFERENCES licence_journeys(id),
   test_type          rto_test_type NOT NULL,
@@ -1544,17 +1782,20 @@ CREATE INDEX rto_tests_scheduled_idx ON rto_tests (scheduled_at) WHERE result = 
 #### 6.4.9 Billing (GST)
 
 ```sql
-CREATE TABLE document_sequences (            -- gap-free numbering per series per financial year
-  series         varchar(10) NOT NULL,        -- 'INV', 'RCT', 'CN'
+CREATE TABLE document_sequences (            -- gap-free numbering per tenant, per series, per financial year
+  /* TENANT */,
+  series         varchar(10) NOT NULL,        -- 'INV', 'RCT', 'CN' (statutory) and 'ENQ', 'L', 'E' (human codes, FY = 'ALL')
   financial_year char(7) NOT NULL,            -- '2026-27'
   last_value     integer NOT NULL DEFAULT 0,
-  PRIMARY KEY (series, financial_year)
+  PRIMARY KEY (tenant_id, series, financial_year)
 );
--- next number: UPDATE document_sequences SET last_value = last_value + 1 WHERE … RETURNING last_value  (row lock, inside the issuing tx)
+-- next number: UPDATE document_sequences SET last_value = last_value + 1 WHERE tenant_id = … AND series = … RETURNING last_value
+-- (row lock, inside the issuing tx). Wrapped in the SQL function next_tenant_code(tenant_id, series, fy).
 
 CREATE TABLE invoices (
+  /* TENANT */,
   id,
-  invoice_number           varchar(30) UNIQUE,             -- FG/2026-27/INV/000123, assigned on issue
+  invoice_number           varchar(30),                    -- <invoice_prefix>/2026-27/INV/000123, assigned on issue; UNIQUE (tenant_id, invoice_number)
   financial_year           char(7),
   learner_id               uuid NOT NULL REFERENCES learners(id),
   enrollment_id            uuid REFERENCES enrollments(id),
@@ -1563,7 +1804,7 @@ CREATE TABLE invoices (
   bill_to_phone            varchar(16),
   bill_to_address          text,
   bill_to_gstin            varchar(15),
-  place_of_supply_state    char(2) NOT NULL DEFAULT '27',
+  place_of_supply_state    char(2) NOT NULL,                 -- defaults to tenant_profile.state_code; learner's state if different
   issue_date               date,
   due_date                 date,
   taxable_value_paise      bigint NOT NULL DEFAULT 0 CHECK (taxable_value_paise >= 0),
@@ -1592,6 +1833,7 @@ CREATE INDEX invoices_outstanding_idx ON invoices (due_date) WHERE status IN ('i
 -- TRIGGER invoices_immutable_after_issue (see §6.6)
 
 CREATE TABLE invoice_lines (
+  /* TENANT */,
   id,
   invoice_id          uuid NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
   line_type           invoice_line_type NOT NULL,
@@ -1617,8 +1859,9 @@ CREATE TABLE invoice_lines (
 CREATE UNIQUE INDEX invoice_lines_lesson_uq ON invoice_lines (lesson_id) WHERE lesson_id IS NOT NULL;  -- a lesson is billed once
 
 CREATE TABLE payments (
+  /* TENANT */,
   id,
-  receipt_number    varchar(30) NOT NULL UNIQUE,       -- FG/2026-27/RCT/000045
+  receipt_number    varchar(30) NOT NULL,              -- <invoice_prefix>/2026-27/RCT/000045; UNIQUE (tenant_id, receipt_number)
   learner_id        uuid NOT NULL REFERENCES learners(id),
   payer_name        text NOT NULL,
   payer_guardian_id uuid REFERENCES guardians(id),
@@ -1640,6 +1883,7 @@ CREATE INDEX payments_received_idx ON payments (received_at);
 CREATE INDEX payments_learner_idx  ON payments (learner_id, received_at DESC);
 
 CREATE TABLE payment_allocations (           -- one payment can settle several invoices and vice versa
+  /* TENANT */,
   id,
   payment_id   uuid NOT NULL REFERENCES payments(id),
   invoice_id   uuid NOT NULL REFERENCES invoices(id),
@@ -1652,6 +1896,7 @@ CREATE TABLE payment_allocations (           -- one payment can settle several i
 -- SUM(allocations by payment) <= payment.amount_paise - refunded_paise.
 
 CREATE TABLE credit_notes (
+  /* TENANT */,
   id,
   credit_note_number  varchar(30) NOT NULL UNIQUE,
   invoice_id          uuid NOT NULL REFERENCES invoices(id),
@@ -1666,6 +1911,7 @@ CREATE TABLE credit_notes (
 );
 
 CREATE TABLE refunds (
+  /* TENANT */,
   id,
   payment_id     uuid NOT NULL REFERENCES payments(id),
   credit_note_id uuid REFERENCES credit_notes(id),
@@ -1682,6 +1928,7 @@ CREATE TABLE refunds (
 
 ```sql
 CREATE TABLE payroll_periods (
+  /* TENANT */,
   id,
   period_start date NOT NULL,
   period_end   date NOT NULL CHECK (period_end >= period_start),
@@ -1692,6 +1939,7 @@ CREATE TABLE payroll_periods (
 );
 
 CREATE TABLE payroll_entries (
+  /* TENANT */,
   id,
   period_id          uuid NOT NULL REFERENCES payroll_periods(id),
   instructor_id      uuid NOT NULL REFERENCES instructors(id),
@@ -1706,6 +1954,7 @@ CREATE TABLE payroll_entries (
 );
 
 CREATE TABLE payroll_entry_lines (
+  /* TENANT */,
   id,
   entry_id            uuid NOT NULL REFERENCES payroll_entries(id) ON DELETE CASCADE,
   line_type           payroll_line_type NOT NULL,
@@ -1726,6 +1975,7 @@ CREATE UNIQUE INDEX payroll_lines_class_uq  ON payroll_entry_lines (class_sessio
 
 ```sql
 CREATE TABLE notifications (
+  /* TENANT */,
   id,
   user_id             uuid REFERENCES users(id),             -- NULL → SMS/WhatsApp to a phone (learner without app)
   recipient_phone     varchar(16),
@@ -1748,6 +1998,7 @@ CREATE INDEX notifications_inbox_idx ON notifications (user_id, created_at DESC)
 CREATE INDEX notifications_unread_idx ON notifications (user_id) WHERE channel = 'in_app' AND read_at IS NULL;
 
 CREATE TABLE push_subscriptions (
+  /* TENANT */,
   id,
   user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   endpoint     text NOT NULL UNIQUE,
@@ -1759,6 +2010,7 @@ CREATE TABLE push_subscriptions (
 );
 
 CREATE TABLE notification_preferences (
+  /* TENANT */,
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   type    notification_type NOT NULL,
   channel notification_channel NOT NULL,
@@ -1767,6 +2019,7 @@ CREATE TABLE notification_preferences (
 );
 
 CREATE TABLE reviews (
+  /* TENANT */,
   id,
   learner_id    uuid NOT NULL REFERENCES learners(id),
   enrollment_id uuid NOT NULL UNIQUE REFERENCES enrollments(id),
@@ -1780,6 +2033,7 @@ CREATE TABLE reviews (
 
 CREATE TABLE outbox_events (                 -- transactional outbox → pg-boss
   id           bigserial PRIMARY KEY,
+  /* TENANT */,
   event_type   varchar(80) NOT NULL,         -- 'lesson.cancelled', 'vehicle.breakdown_reported', …
   aggregate_id uuid NOT NULL,
   payload      jsonb NOT NULL,
@@ -1791,6 +2045,7 @@ CREATE TABLE outbox_events (                 -- transactional outbox → pg-boss
 CREATE INDEX outbox_unprocessed_idx ON outbox_events (id) WHERE processed_at IS NULL;
 
 CREATE TABLE idempotency_keys (              -- for POST /lessons, /payments, /bookings
+  /* TENANT */,
   key             varchar(80) NOT NULL,
   user_id         uuid NOT NULL REFERENCES users(id),
   method          varchar(8) NOT NULL,
@@ -1803,8 +2058,9 @@ CREATE TABLE idempotency_keys (              -- for POST /lessons, /payments, /b
   PRIMARY KEY (user_id, key)
 );
 
-CREATE TABLE audit_logs (
+CREATE TABLE audit_logs (                    -- tenant_id NULL = platform-level action (signup, suspend tenant)
   id            bigserial PRIMARY KEY,
+  tenant_id     uuid REFERENCES tenants(id),
   actor_user_id uuid REFERENCES users(id),
   action        audit_action NOT NULL,
   entity_type   varchar(60) NOT NULL,
@@ -1865,6 +2121,7 @@ Other views (defined in the same custom migration):
 | `v_enquiry_funnel` | Enquiries → trials → enrollments by source and month |
 | `v_instructor_hours` | Taught minutes (completed + no-show + late-cancelled) vs. rostered minutes |
 | `v_readiness` | LL readiness (last N mock tests) and DL readiness (core skills ≥ competent + instructor flag) |
+| `v_tenant_usage` | Per school: active vehicles, active instructors, active learners vs plan limits and overrides (limit enforcement + platform dashboard) |
 
 Materialised view `mv_daily_revenue` (by day × line type × course × payment method) is refreshed nightly by pg-boss and on demand from the dashboard.
 
@@ -1875,9 +2132,11 @@ Materialised view `mv_daily_revenue` (by day × line type × course × payment m
 | `set_updated_at` | all mutable tables | `updated_at = now()` on UPDATE |
 | `invoices_immutable_after_issue` | `invoices` | Once `status <> 'draft'`, money columns and lines can't change; only status, `amount_paid_paise`, void fields. Corrections = credit note |
 | `invoice_lines_lock` | `invoice_lines` | Reject INSERT/UPDATE/DELETE if parent invoice is not draft |
-| `enforce_dl_test_window` | `rto_tests` | For `dl_driving_test`: IST date of `scheduled_at` must be ≥ LL `issued_on + licence.ll_to_dl_min_days` and ≤ LL `expires_on`; re-test ≥ previous failed attempt + `licence.dl_retest_min_days`. Raises `check_violation` with code hint `DL_TEST_WINDOW` |
+| `enforce_dl_test_window` | `rto_tests` | For `dl_driving_test`: the school-timezone date of `scheduled_at` must be ≥ LL `issued_on + licence.ll_to_dl_min_days` and ≤ LL `expires_on`; re-test ≥ previous failed attempt + `licence.dl_retest_min_days`. Raises `check_violation` with code hint `DL_TEST_WINDOW` |
 | `payment_allocations_within_payment` | `payment_allocations` | Deferred constraint trigger: allocations ≤ payment amount − refunds |
 | `lessons_version_bump` | `lessons`, `invoices`, `enrollments` | `version = version + 1` on UPDATE (optimistic locking with `If-Match`) |
+| `tenant_id_immutable` | all tenant tables | Reject any UPDATE that changes `tenant_id` |
+| `last_owner_guard` | `membership_roles` | A school must always keep at least one active `owner`; deleting/demoting the last one fails |
 
 ### 6.7 Indexing and performance notes
 
@@ -1885,18 +2144,131 @@ Materialised view `mv_daily_revenue` (by day × line type × course × payment m
 - Availability for one day loads all active reservations in the operating window with one GiST range query (`during && tstzrange(dayStart, dayEnd)`), then computes slots in memory.
 - Fuzzy search: `similarity()` on trigram indexes across learners + enquiries, limited to 20 results, under 50 ms.
 - Every FK has an index (lint check in CI on the migration SQL).
+- RLS adds `tenant_id = …` to every query. Tenant-wide list and report indexes lead with `tenant_id` (e.g. `(tenant_id, status, next_follow_up_at)`); lookups by uuid FK stay as written because they are already selective. If a very large school ever matters, partition the biggest tables by `hash(tenant_id)` later; no schema change in the API.
 
 ### 6.8 Migrations and seed
 
 - `drizzle-kit generate` for tables/enums; `drizzle-kit generate --custom` for exclusion constraints, generated range columns (if not expressible), triggers, views. Migrations are forward-only and reviewed in PRs.
 - Table order in §6.4 is grouped by domain, not by dependency. Circular references (`enquiries ↔ learners`, `enrollments ↔ lessons`, `traffic_fines ↔ invoice_lines`) are created without the FK first and added with `ALTER TABLE … ADD CONSTRAINT` at the end of the initial migration.
 - `pnpm db:migrate`, `pnpm db:seed` (reference data), `pnpm db:seed:demo` (a realistic demo month), `pnpm db:reset` (dev only, refuses if `NODE_ENV=production`).
-- **Reference seed:** school profile, settings, 4 courses + components, 12 dual-control cars (`Car 1`–`Car 12`), 6 scooters, 2 simulators, 10 instructors (at least 3 women) with qualifications, rates and morning/evening rosters, skills catalogue, about 100 practice questions (road signs with images, rules, safety), shift templates, one user per role for login.
-- **Demo seed:** about 150 learners across stages, 2 months of lessons with reports, enquiries from all sources, invoices and part-payments, licence journeys (some near expiry, some test-ready), vehicle documents near expiry, a service due, incidents, a fine to trace.
+- **Platform seed:** 3 plans (`starter`, `growth`, `scale`), one platform admin, the shared skills library (~12 car, ~8 scooter skills) and the practice-question bank (about 100 questions: road signs with images, rules, safety).
+- **FirstGear reference tenant** (created through `provisionTenant()`, so the seed also tests onboarding): slug `firstgear`, plan `scale`, 12 dual-control cars (`Car 1`–`Car 12`), 6 scooters, 2 simulators, 10 instructors (at least 3 women) with qualifications, rates and morning/evening rosters, and one user per role for login.
+- **Demo seed:** a **second, small school** (`roadstar`, plan `starter`, 3 cars, 2 instructors, a dozen learners) used to prove isolation and the plan-limit message; and for FirstGear about 150 learners across stages, 2 months of lessons with reports, enquiries from all sources, invoices and part-payments, licence journeys (some near expiry, some test-ready), vehicle documents near expiry, a service due, incidents, a fine to trace.
+
+---
+
+### 6.9 Multi-tenancy objects
+
+Tenant conventions that apply to **every** DDL block in §6.4 (they are not repeated per table):
+
+| Macro / rule | Meaning |
+|---|---|
+| `/* TENANT */` | `tenant_id uuid NOT NULL REFERENCES tenants(id)` as the first column |
+| Unique key | Every `UNIQUE`, `UNIQUE INDEX` and partial unique index that is not marked global gets `tenant_id` as its **first** column (e.g. `UNIQUE (tenant_id, code)`, `employee_code`, `display_name`, `registration_number`, `invoice_number`, `challan_number`…) |
+| Foreign key | Between tenant tables: composite `(tenant_id, x_id) → x (tenant_id, id)`; each tenant table also has `UNIQUE (tenant_id, id)` as the target |
+| Exclusion constraints | Unchanged: ids are globally unique uuids, so `instructor_id WITH =` is already per school |
+| RLS | Enabled and forced on every table with `tenant_id`; policy generated from one template (below) |
+| `tenant_id` immutable | Trigger `tenant_id_immutable` rejects any UPDATE that changes it |
+| Global tables (no `tenant_id`) | `tenants`, `plans`, `platform_admins`, `users`, `auth_sessions`, `otp_challenges` |
+| Library tables (`tenant_id` nullable) | `skills`, `questions`, `question_options` |
+| Tenant-nullable | `audit_logs` (platform actions have `NULL`) |
+
+```sql
+-- ── Platform tables ───────────────────────────────────────────────────────────
+CREATE TYPE tenant_status      AS ENUM ('trialing','active','past_due','suspended','cancelled');
+CREATE TYPE membership_status  AS ENUM ('invited','active','suspended','removed');
+
+CREATE TABLE plans (
+  id,
+  code                 varchar(30) NOT NULL UNIQUE,          -- starter, growth, scale
+  name                 text NOT NULL,
+  monthly_price_paise  bigint CHECK (monthly_price_paise >= 0),   -- informational; billing is manual
+  max_vehicles         integer CHECK (max_vehicles > 0),          -- NULL = unlimited
+  max_instructors      integer CHECK (max_instructors > 0),
+  max_active_learners  integer CHECK (max_active_learners > 0),
+  features             jsonb NOT NULL DEFAULT '{}',               -- {"payroll":true,"guardian_portal":true,"report_sharing":true,"push_sms":true}
+  is_public            boolean NOT NULL DEFAULT true,
+  sort_order           smallint NOT NULL DEFAULT 0,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tenants (
+  id,
+  slug               varchar(30) NOT NULL UNIQUE
+                       CHECK (slug ~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
+                              AND slug NOT IN ('api','t','platform','admin','auth','login','signup','app','www',
+                                               'static','assets','docs','health','public')),
+  name               text NOT NULL CHECK (length(btrim(name)) BETWEEN 2 AND 120),
+  status             tenant_status NOT NULL DEFAULT 'trialing',
+  plan_id            uuid NOT NULL REFERENCES plans(id),
+  plan_overrides     jsonb NOT NULL DEFAULT '{}',               -- {"max_vehicles": 40, "features": {"payroll": true}}
+  trial_ends_at      timestamptz,
+  suspended_at       timestamptz, suspended_reason text,
+  cancelled_at       timestamptz,
+  country            char(2) NOT NULL DEFAULT 'IN',
+  created_by_user_id uuid REFERENCES users(id),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  CHECK (status <> 'suspended' OR suspended_at IS NOT NULL),
+  CHECK (status <> 'cancelled' OR cancelled_at IS NOT NULL),
+  CHECK (status <> 'trialing'  OR trial_ends_at IS NOT NULL)
+);
+CREATE INDEX tenants_status_idx ON tenants (status);
+
+CREATE TABLE platform_admins (
+  user_id    uuid PRIMARY KEY REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid REFERENCES users(id)
+);
+
+-- ── Tenant context functions ──────────────────────────────────────────────────
+CREATE FUNCTION app.current_tenant_id() RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid $$;
+CREATE FUNCTION app.current_user_id() RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT NULLIF(current_setting('app.user_id', true), '')::uuid $$;
+
+-- ── RLS template (generated for every table that has tenant_id) ───────────────
+ALTER TABLE lessons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lessons FORCE  ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON lessons
+  USING      (tenant_id = app.current_tenant_id())
+  WITH CHECK (tenant_id = app.current_tenant_id());
+
+-- Library tables: everyone reads platform rows + own; writes only own
+CREATE POLICY library_read  ON skills FOR SELECT USING (tenant_id IS NULL OR tenant_id = app.current_tenant_id());
+CREATE POLICY library_write ON skills FOR ALL    USING (tenant_id = app.current_tenant_id())
+                                                 WITH CHECK (tenant_id = app.current_tenant_id());
+
+-- Memberships must be readable BEFORE a school is chosen ("which schools can I open?")
+CREATE POLICY own_memberships ON tenant_memberships FOR SELECT USING (user_id = app.current_user_id());
+CREATE POLICY own_roles       ON membership_roles   FOR SELECT USING (user_id = app.current_user_id());
+-- (plus the standard tenant_isolation policy on both; withUser(userId, …) sets app.user_id)
+
+-- audit_logs: tenants see only their own rows; platform rows (tenant_id NULL) are visible to app_platform only
+CREATE POLICY tenant_isolation ON audit_logs USING (tenant_id = app.current_tenant_id())
+                                             WITH CHECK (tenant_id = app.current_tenant_id());
+```
+
+**CI guard (migration lint):** a test reads `information_schema.columns` and fails the build if any table in schema `app` has a `tenant_id` column but no forced RLS policy, if any FK between two tenant tables is not composite, or if a new table is neither tenant-scoped nor on the explicit global/library allow-list.
+
+**What `provisionTenant()` inserts** (details in §3A.6):
+
+| Table | Rows |
+|---|---|
+| `tenants`, `tenant_profile` | 1 each |
+| `tenant_memberships`, `membership_roles` | owner |
+| `settings` | one per registry key (defaults) |
+| `courses`, `course_components`, `course_price_history` | 4 starter courses |
+| `shift_templates` | MORNING 06:00–13:00, EVENING 13:00–20:00 |
+| `document_sequences` | none up front; created on first use |
+| `audit_logs` | `tenant.provisioned` |
 
 ---
 
 ## 7. Core business rules and algorithms
+
+> All rules below run **per tenant**: durations, cutoffs, GST rate and SAC, licence windows, retest gaps, reminder times and timezone come from that school's `settings`, `courses` and `tenant_profile`. The numbers shown (3 hours, 30 days, 18%, ₹450…) are the **defaults** copied into a school when it is provisioned.
 
 ### 7.1 Lesson state machine
 
@@ -1920,7 +2292,7 @@ stateDiagram-v2
 Input: `enrollmentId` (or `lessonType` + learner for trial/refresher), `date` or range, `preferredInstructorGender`, `pickup` (bool), optional `instructorId` / `vehicleId`.
 
 1. **Duration** from the course (`45` car, `30` scooter, `60` refresher; simulator from component).
-2. **Candidate starts**: every `slot_step_minutes` in operating hours (IST) where `start + duration ≤ close`; drop starts before `now + min_notice` for self-service.
+2. **Candidate starts**: every `slot_step_minutes` in operating hours (school timezone) where `start + duration ≤ close`; drop starts before `now + min_notice` for self-service.
 3. **Candidate instructors**: active, not deleted, qualified for the vehicle type, gender matches preference (if not `any`), roster covers `[start, end)` on that weekday (`instructor_shift_assignments` effective on that date).
 4. **Candidate vehicles**: status `active`, matching type (and transmission preference).
 5. Load all active `resource_reservations` for these instructors, vehicles and the learner in the window (one query).
@@ -1989,11 +2361,11 @@ stateDiagram-v2
 
 ### 7.8 GST invoicing
 
-- School services: taxable at `billing.gst_rate_bps` (18%), SAC from settings; intra-state (place of supply 27 = Maharashtra) → CGST 9% + SGST 9%; inter-state (rare) → IGST 18%.
+- School services: taxable at `billing.gst_rate_bps` (18%), SAC from settings; intra-state (place of supply = the school's `state_code`, e.g. 27 = Maharashtra) → CGST 9% + SGST 9%; inter-state (rare) → IGST 18%. The school's GSTIN, legal name, address and invoice prefix come from `tenant_profile`.
 - **Government RTO fees**: `line_type = 'government_fee'`, `tax_treatment = 'pure_agent'`, no GST, shown in a separate "Government fees (at actuals)" section of the PDF, summed into `non_taxable_paise`.
 - Course prices are editable by owner/manager (Settings → Courses), with history in `course_price_history`; enrollments snapshot the price, so changes affect new enrollments only.
 - Integer maths only. Prices include GST (confirmed; switchable via `billing.prices_include_gst`): `taxable = round_half_up(gross × 10000 / (10000 + rate))`, `tax = gross − taxable`, `cgst = floor(tax / 2)`, `sgst = tax − cgst`. Invoice total rounded to the rupee with `round_off_paise`.
-- Numbering: `FG/<FY>/INV/<000001>` from `document_sequences`, assigned at issue, gap-free. Financial year from the IST issue date (April–March).
+- Numbering: `<tenant.invoice_prefix>/<FY>/INV/<000001>` from `document_sequences` (one counter per tenant, series and financial year), assigned at issue, gap-free. Financial year from the tenant-timezone issue date (April–March).
 - Enrollment issues one invoice for the course; installments track the schedule. Payments are allocated to invoices; `amount_paid_paise` and status update in the same transaction.
 - Issued invoices are immutable (trigger). Corrections and refunds go through credit notes.
 - The invoice PDF shows school GSTIN, invoice no./date, learner details, SAC, taxable value, CGST/SGST rate and amount, government fees apart, total in words, payments received and balance.
@@ -2028,19 +2400,26 @@ Given `vehicle_id` and `offence_at`: find a lesson on that vehicle where `during
 ### 8.1 Conventions
 
 - Base path **`/api/v1`**, JSON, `camelCase` fields in API (mapped from `snake_case` columns).
+- **Three route families:** (1) global `/api/v1/auth/*` and `/api/v1/public/*` (signup, slug check); (2) platform `/api/v1/platform/*` (platform admins only); (3) **everything else is tenant-scoped under `/api/v1/t/:tenantSlug/…`**. The tenant middleware resolves the slug, checks tenant status, requires `token.tid` to match, and starts `withTenant`. An unknown school and a school you are not a member of both return `404` (no school enumeration).
+- Extra error codes: `403 TENANT_SUSPENDED`, `403 PLAN_LIMIT_REACHED` (`{limit,current,plan}`), `403 FEATURE_NOT_IN_PLAN`, `409 SLUG_TAKEN`.
 - Auth: `Authorization: Bearer <access JWT>`; refresh via httpOnly `SameSite=Strict` cookie on `/api/v1/auth/refresh`.
 - Errors: `{ "error": { "code": "SLOT_CONFLICT", "message": "…", "details": {…}, "requestId": "…" } }`. Status: 400 validation, 401, 403, 404, 409 conflict, 412 version mismatch, 422 business rule, 429 rate limit.
 - Lists: cursor pagination `?cursor=&limit=` → `{ data, nextCursor }`; filters as query params; `?sort=`.
 - `Idempotency-Key` header required on `POST /lessons`, `POST /payments`, `POST /enrollments`.
 - Optimistic locking: `If-Match: <version>` on lesson/invoice/enrollment updates.
-- Money as integer paise; times as ISO-8601 UTC; dates as `YYYY-MM-DD` (IST business date).
+- Money as integer paise; times as ISO-8601 UTC; dates as `YYYY-MM-DD` (business date in the school's timezone).
 - OpenAPI at `/api/docs` generated from shared Zod schemas.
 
 ### 8.2 Endpoint map (summary)
 
+> Rows for every module **except** *auth*, *tenants*, *platform* and *public* are relative to `/api/v1/t/:tenantSlug` (e.g. `GET /api/v1/t/firstgear/learners`). Token-based public links (agreement signing, shared reports) also live under the school prefix.
+
 | Module | Endpoints |
 |---|---|
-| auth | `POST /auth/login` · `POST /auth/otp/request` · `POST /auth/otp/verify` · `POST /auth/refresh` · `POST /auth/logout` · `GET /auth/me` · `POST /auth/invites/accept` |
+| auth (global) | `POST /auth/login` (staff) · `POST /auth/otp/request` · `POST /auth/otp/verify` (returns memberships) · `POST /auth/select-tenant` (tenant-scoped token) · `POST /auth/refresh` · `POST /auth/logout` · `GET /auth/me` · `POST /auth/invites/accept` |
+| public (global) | `GET /public/slug-available?slug=` · `POST /public/signup` (OTP-verified; creates school + owner via `provisionTenant`) · `GET /public/plans` |
+| tenants (school) | `GET /me/tenant` (profile, plan, status, usage) · `PATCH /tenant-profile` · `GET /setup-checklist` · `GET /usage` |
+| platform | `GET /platform/tenants?q=&status=` · `POST /platform/tenants` · `GET/PATCH /platform/tenants/:id` · `POST /platform/tenants/:id/suspend` · `…/reactivate` · `PUT /platform/tenants/:id/plan` (+ overrides, trial) · `GET/POST/PATCH /platform/plans` · `GET /platform/audit` |
 | users | `GET/POST /users` · `PATCH /users/:id` · `PUT /users/:id/roles` |
 | settings | `GET/PATCH /settings` · `GET/PATCH /school-profile` |
 | files | `POST /files/presign` · `POST /files` (multipart, dev) · `GET /files/:id/url` |
@@ -2071,7 +2450,10 @@ Given `vehicle_id` and `offence_at`: find a lesson on that vehicle where `during
 
 | Area | Screens |
 |---|---|
-| **Public** | Course catalogue · Enquiry form (lands in enquiries with `source = website`) · Agreement signing page (token) · Shared report view (token) |
+| **Platform public** | Marketing/landing + **school signup** (`/signup`) · login (phone OTP / staff email) · **school picker** after login if the person has several memberships |
+| **School public** (`/t/:slug/…`) | Course catalogue · Enquiry form `/enquire` (lands in enquiries with `source = website`) · Agreement signing page `/sign/:token` · Shared report view `/shared/:token`. All branded with the school's name, logo and colour |
+| **Onboarding** (owner) | Setup checklist: school details and GSTIN → review starter courses and prices → add vehicles → add instructors and rosters → invite staff → share the enquiry link. Trial and plan-limit banners |
+| **Platform admin** (`/platform`) | Schools table (status, plan, usage vs limits, trial end, last active) · school detail (suspend/reactivate, change plan, overrides, extend trial) · plans · platform audit log |
 | **Learner (mobile)** | Home (next lesson, countdown ring, dues, licence status) · Book (calendar → slots → confirm, filter woman instructor, pick-up toggle) · My lessons (move/cancel with cutoff hints) · Progress (skill matrix, instructor notes) · Practice tests · Licence timeline · Documents · Bills and pay · Notifications |
 | **Guardian (mobile)** | Learner switcher · Progress · Schedule · Bills and pay |
 | **Instructor (mobile, offline)** | Today (timeline with pick-up addresses, call/navigate buttons) · Lesson screen (start → complete → report with skill chips) · Learner progress lookup · Report breakdown (one tap) · Fuel log · Leave request · My hours and pay |
@@ -2082,7 +2464,7 @@ Given `vehicle_id` and `offence_at`: find a lesson on that vehicle where `during
 
 - Mobile-first for learner/instructor (360 px), desktop-first for office.
 - Every rule shows up **before** the user acts: "Cancelling now counts as a used lesson (less than 3 h left)", "Extra lesson: ₹450", "DL test possible from 14 Jan".
-- Status colour language shared across app (`StatusBadge`), money via `MoneyText` (₹1,23,456 Indian grouping), dates in IST.
+- Status colour language shared across app (`StatusBadge`), money via `MoneyText` (₹1,23,456 Indian grouping), dates in the school's timezone.
 - Empty, loading and error states for every list; optimistic updates for lesson reports and attendance.
 - Accessibility: WCAG 2.1 AA, keyboard paths on desktop, large tap targets on mobile.
 - i18n-ready (strings through `i18next`); English first **[DEFAULT]**.
@@ -2098,12 +2480,13 @@ Given `vehicle_id` and `offence_at`: find a lesson on that vehicle where `during
 | Push | Web Push (VAPID); ask permission after a meaningful action (first booking), not on load; iOS 16.4+ needs the app installed first |
 | Updates | "New version available — reload" toast (`registerSW` `onNeedRefresh`) |
 | Device features | Camera capture for documents (`capture="environment"`, client-side compression), signature pad, `tel:` and maps deep links, Web Share API for reports |
+| Multi-school | One origin for all schools. `manifest.start_url = "/"` redirects to the last-used school (stored locally) or the picker. Switching school or logging out clears TanStack Query and service-worker data caches; cache keys already contain the slug. Per-school brand colour is applied at runtime (theme-color meta); a per-school installable manifest is a P2 option |
 
 ---
 
 ## 10. Background jobs and notifications
 
-pg-boss runs inside the backend process (separate worker process in prod). All cron times in `Asia/Kolkata`.
+pg-boss runs inside the backend process (separate worker process in prod). **Every cron job is a tenant fan-out:** a cheap scheduled job (on `app_platform`) lists `trialing`/`active`/`past_due` tenants and enqueues one job per school with `{tenantId}` and a `singletonKey` that includes it; the worker then runs inside `withTenant`. Suspended and cancelled schools are skipped. Times below are **in each school's own timezone** (`tenant_profile.timezone`, `Asia/Kolkata` for Indian schools), so the fan-out runs every 15 minutes and enqueues schools whose local time has just reached the target.
 
 | Job | Schedule | Action |
 |---|---|---|
@@ -2127,12 +2510,13 @@ Breakdown alerts skip the cron path: the `vehicle.breakdown_reported` event goes
 
 ## 11. Security, privacy and compliance
 
+- **Tenant isolation (highest-risk area):** three layers (request, application, database RLS) described in §3A.2. The tenant id comes only from the verified token + path, never from request bodies or queries. Runtime role cannot bypass RLS. Composite FKs stop cross-tenant references. A CI guard fails the build for any tenant table without forced RLS. Automated isolation tests cover every endpoint (§12.1). Platform-admin actions are separately audited and cannot read tenant business data.
 - **Auth:** argon2id; JWT access 15 min (HS256, secret from env, rotated by `kid`), refresh 30 days rotating with reuse detection (whole family revoked); OTP 6 digits, 5 min, 5 attempts, rate-limited per phone and IP; dev-only console OTP driver.
 - **Authorisation:** permission middleware + service-level ownership policies (learner = own; guardian = linked; instructor = own lessons for writes). Tests cover every `O`/`L` cell of §3.2.
 - **Input:** Zod on every route (body, params, query); body size limits; file uploads: MIME sniffing (`file-type`), 10 MB limit, image re-encoding.
 - **HTTP:** helmet, strict CORS allowlist, `SameSite=Strict` + `Secure` + `HttpOnly` refresh cookie scoped to the refresh path, rate limits on auth and public endpoints.
-- **Data protection (India DPDP Act 2023):** explicit consent at enrollment (`data_consent_at`); data minimisation (full Aadhaar never stored, only masked number + file); documents served by short-lived signed URLs (5 min); sensitive views logged (`view_sensitive`); retention policy noted for documents after course completion.
-- **DB:** least-privilege runtime role; `app` schema not exposed by Supabase API; secrets only in env; TLS to DB in prod.
+- **Data protection (India DPDP Act 2023):** each school is the data fiduciary for its learners and the platform acts as processor (terms and a data-processing addendum are needed before real customers; flagged in §15). Explicit consent at enrollment (`data_consent_at`); data minimisation (full Aadhaar never stored, only masked number + file); documents served by short-lived signed URLs (5 min); sensitive views logged (`view_sensitive`); retention policy noted for documents after course completion.
+- **DB:** three roles (`app_migrator`, `app_runtime` with enforced RLS, `app_platform` restricted to platform code); `app` schema not exposed by Supabase API; secrets only in env; TLS to DB in prod; object-storage keys prefixed with the tenant id and checked on every presign.
 - **Audit:** every create/update/status change on business tables recorded with actor and request ID; payments, invoices, waivers, overrides always audited.
 - **Money integrity:** integer paise, immutable issued invoices, gap-free numbering, idempotent payment POSTs.
 
@@ -2146,6 +2530,7 @@ Breakdown alerts skip the cron path: the `vehicle.breakdown_reported` event goes
 |---|---|---|
 | Unit | Vitest | Policies (late cancel, move rules), GST maths (inclusive/exclusive, rounding, CGST/SGST split), slot generation, licence date maths, payroll calc |
 | Integration (API + real Postgres) | Vitest + Supertest + Testcontainers (or a disposable Supabase DB) | **Concurrent booking of the same slot → exactly one 201, rest 409**; booking during leave/downtime rejected by DB; countdown and extras; DL test window trigger; invoice immutability; allocation limits; RBAC matrix |
+| **Tenant isolation** | Vitest + Supertest + real Postgres | (1) **Generated cross-tenant suite:** for every tenant endpoint, create data in school A, call as school B with A's ids → `404`/empty, never `200`/`403` leaking existence; (2) direct SQL as `app_runtime` with no tenant context → 0 rows, with tenant B context → 0 rows of A; (3) inserting a row with another school's FK fails; (4) token for A on path of B → `404`; (5) suspended school → `TENANT_SUSPENDED`; (6) plan limit and feature flags; (7) jobs and storage presign respect the tenant; (8) CI guard on RLS/composite FKs |
 | Frontend | Vitest + Testing Library + MSW | Booking flow, lesson report form (offline queue), enrollment wizard |
 | E2E | Playwright | The demo script (§16) as automated flows |
 
@@ -2163,7 +2548,9 @@ pino JSON logs with `requestId`, user ID, route, latency; error handler logs sta
 | Lighthouse (mobile) | PWA installable, Performance ≥ 90, Accessibility ≥ 95 |
 | First load (4G) | < 2.5 s LCP on learner home |
 | Availability correctness | 0 double bookings under concurrent load test (k6 or Vitest parallel) |
-| Time zone | All business dates in IST; test suite runs with `TZ=UTC` to catch leaks |
+| Time zone | All business dates in the tenant's timezone (IST for Indian schools); test suite runs with `TZ=UTC` and includes a school in another timezone to catch leaks |
+| Tenant isolation | 0 cross-tenant reads or writes in the isolation suite; every new endpoint ships with its isolation case |
+| Multi-tenant load | k6 smoke: 20 schools × 10 concurrent users; p95 unchanged vs single school (RLS overhead check) |
 
 ---
 
@@ -2171,20 +2558,22 @@ pino JSON logs with `requestId`, user ID, route, latency; error handler logs sta
 
 **Format: 24 hours. Vertical slices, backend + DB first.** Each developer owns their modules end to end (DB → API → UI), but the whole team builds **all backend and DB first** (H0–H12) and **all frontend second** (H12–H21). The last 3 hours are hardening and the demo. Times are hours from the start of the round (H0).
 
+**Multi-tenancy is built into Phase 0, not added later.** Retrofitting `tenant_id`, RLS and composite keys onto finished modules is the single most expensive mistake available here, so the tenancy plumbing exists before the first business module.
+
 | | **Dev A — "People & Money"** | **Dev B — "Operations"** |
 |---|---|---|
-| Foundation owner | Monorepo, backend core, auth, migration gatekeeper; later the FE API client and auth screens | DB constraints/triggers/views and seed; later the FE shell, design system and PWA |
-| Modules | auth, users, settings, files, enquiries, learners, documents, courses, enrollments (+ agreements, installments), licensing, billing, payroll, reviews, reports | instructors, fleet, scheduling (availability, booking, disruptions, classes), progress, assessments, notifications, jobs |
+| Foundation owner | Monorepo, backend core, **tenancy core** (tenant middleware, `withTenant`, memberships, `provisionTenant`), auth, migration gatekeeper; later the FE API client, auth and tenant routing | DB constraints/triggers/views, **RLS generator + CI guard**, seeds; later the FE shell, design system and PWA |
+| Modules | auth, tenants (profile, onboarding, plan limits), users, settings, files, enquiries, learners, documents, courses, enrollments (+ agreements, installments), licensing, billing, payroll, reviews, reports | instructors, fleet, scheduling (availability, booking, disruptions, classes), progress, assessments, notifications, jobs, **platform admin** |
 
 ### 13.1 Timeline at a glance
 
 ```
-H0 ─ H1   Kickoff (both)                      plan walkthrough, repo, Supabase, freeze enums
-H1 ─ H4   Phase 0  Backend + DB foundation    ── GATE G0: migrations + seed on Supabase, OTP login via API
-H4 ─ H10  Phase 1  Backend modules (P0)       ── GATE G1: every P0 endpoint in Swagger, critical tests green
-H10 ─ H12 Phase 2  Backend P1 + jobs          ── GATE G2: backend feature-complete, API frozen (additive changes only)
-H12 ─ H14 Phase 3  Frontend foundation        ── GATE G3: every role logs in on the PWA and sees its home
-H14 ─ H21 Phase 4  Frontend modules           ── GATE G4: demo script runs end to end in the browser
+H0 ─ H1   Kickoff (both)                      plan walkthrough, repo, Supabase, freeze enums + tenancy rules
+H1 ─ H5   Phase 0  Backend + DB + tenancy     ── GATE G0: migrate + seed on Supabase, RLS isolation test green, OTP login + school select via API
+H5 ─ H10  Phase 1  Backend modules (P0)       ── GATE G1: every P0 endpoint in Swagger, critical + isolation tests green
+H10 ─ H12 Phase 2  Backend P1 + jobs + platform ── GATE G2: backend feature-complete, API frozen (additive changes only)
+H12 ─ H14 Phase 3  Frontend foundation        ── GATE G3: every role logs in under /t/:slug on the PWA and sees its home
+H14 ─ H21 Phase 4  Frontend modules           ── GATE G4: demo script (§16) runs end to end in the browser
 H21 ─ H24 Phase 5  Hardening + demo           ── H23 code freeze, H23–H24 rehearse twice
 ```
 
@@ -2194,50 +2583,54 @@ H21 ─ H24 Phase 5  Hardening + demo           ── H23 code freeze, H23–H2
 - **Contract first:** the owner adds the Zod schemas to `shared/src/schemas/*` before implementing an endpoint. Because the frontend starts at H12, the backend API is the contract; Swagger at `/api/docs` is the reference for both.
 - Cross-module calls go through the owning module's `index.ts` service (e.g. licensing calls `scheduling.bookTestDayLesson()`).
 - **Migrations have one gatekeeper (Dev A).** After G0, schema changes are small and announced; see §14.
-- **Claude Code accelerators:** generate the Drizzle schema, custom SQL and seed fixtures straight from §6; generate shared Zod schemas from the endpoint list in §8; scaffold module folders from the §5.3 template.
+- **Tenancy rules every PR must respect** (reviewed explicitly): no raw pool outside `db/client.ts`; every new table gets `/* TENANT */`, RLS and composite FKs (generator does it, CI checks it); every new list/get endpoint gets an isolation test case.
+- **Claude Code accelerators:** generate the Drizzle schema, custom SQL and seed fixtures straight from §6; generate shared Zod schemas from the endpoint list in §8; scaffold module folders from the §5.3 template; generate the per-table RLS block from the table list.
 
 ### Kickoff — H0 to H1 (both, together)
 
 - Walk through this plan; confirm module ownership.
-- Create the hosted Supabase project; share `DATABASE_URL` (session/direct port 5432) in a password manager, not in chat or git.
-- Freeze `shared/enums.ts` (from §6.3), naming conventions, API envelope and error codes.
+- Create the hosted Supabase project; create the three DB roles (`app_migrator`, `app_runtime`, `app_platform`, §3A.2); share the connection strings in a password manager, not in chat or git.
+- Freeze `shared/enums.ts` (from §6.3 and §6.9), tenancy conventions (§6.9), slug rules, API envelope and error codes (incl. `TENANT_SUSPENDED`, `PLAN_LIMIT_REACHED`, `FEATURE_NOT_IN_PLAN`).
+- Pick the product name (Q15) so package names, UI title and manifest are right from the start.
 
-### Phase 0 — Backend + DB foundation · H1 to H4
-
-| Dev A | Dev B |
-|---|---|
-| pnpm workspace, root scripts, ESLint/Prettier/Husky/commitlint, CI workflow | Drizzle table schemas for **B's modules** (instructors, fleet, scheduling, progress, assessments, notifications) |
-| `shared/`: enums, money (GST maths), time (IST), errors, common schemas | Custom SQL migration: exclusion constraints, generated `during` columns, triggers (§6.6), views (§6.5) |
-| Backend skeleton: env, logger, request context, error handler (23P01 → 409), validation, OpenAPI | Reference seed: courses + components + price history, 12 cars, 6 scooters, 2 simulators, 10 instructors + rosters + rates, skills, ~100 questions, settings, one user per role |
-| Drizzle table schemas for **A's modules**; generates and applies the single initial migration at ~H3 | `db:reset` / `db:seed` scripts; verify constraints with a quick SQL smoke test (overlapping insert must fail) |
-| Auth: phone OTP (console driver) for learners/guardians, email + password for staff, refresh rotation, `me`, RBAC middleware + permission map | Integration-test harness: test DB setup/teardown, factories for learners, instructors, vehicles, enrollments |
-
-**Gate G0 (H4):** clean DB → migrate → seed works on Supabase; `POST /auth/otp/request` + `verify` and staff login return tokens; CI green.
-
-### Phase 1 — Backend modules, P0 · H4 to H10
+### Phase 0 — Backend + DB + tenancy foundation · H1 to H5
 
 | Dev A | Dev B |
 |---|---|
-| Enquiries: CRUD, sources, activities, follow-ups, lost/convert | Instructors: profiles, qualifications, rosters, leave request/approve (+ leave reservations) |
-| Learners: profile, addresses, guardians, global fuzzy search, 360 timeline | Vehicles: CRUD, status, documents, services, fuel logs |
-| Files + documents: presigned/local upload, verify/reject | Reservation service; availability API (§7.2) |
-| Courses: read + admin edit (price changes write price history; apply to new enrollments only) | Booking, move, cancel with 3 h rule, countdown (`v_enrollment_usage`), extras confirmation, trial booking for enquiries |
-| Enrollments: convert from enquiry/trial, entitlements snapshot, installments; agreement signing token + signed PDF | Disruptions: leave/breakdown → impacts → suggestions → bulk apply; breakdown report endpoint |
-| Billing: invoice on enrollment, GST engine (inclusive pricing, pure-agent government fees, numbering, immutability), payments + allocation, dues, invoice PDF | Lesson start/complete/no-show; lesson reports + skill assessments; progress view |
-| Licensing: journeys, transitions, LL/DL records, RTO tests, 30-day/6-month rules, test-day lesson via scheduling, fail/pass follow-ups | Practice tests (mock LL, category practice) + readiness; fines + tracing; in-app notifications + console SMS adapter |
+| pnpm workspace, root scripts, ESLint (incl. boundary rules for `withPlatform`), Prettier, Husky, commitlint, CI workflow | Drizzle table schemas for **B's modules** (instructors, fleet, scheduling, progress, assessments, notifications) incl. `tenantRef()` composite-FK helper |
+| `shared/`: enums, money (GST maths), time (tenant-timezone helpers), errors, settings registry, tenancy rules (slug, reserved words), common schemas | Custom SQL migration: exclusion constraints, generated `during` columns, triggers (§6.6), views (§6.5), `app.current_tenant_id()`, **RLS block for every tenant table**, library-table policies, `next_tenant_code()` |
+| Backend skeleton: env, logger, request context (user + tenant), error handler (23P01 → 409), validation, OpenAPI | **CI guard** (§6.9): fails on a tenant table without forced RLS, a non-composite tenant FK, or an unclassified new table |
+| Drizzle schemas for **A's modules + platform tables** (`tenants`, `plans`, `platform_admins`, memberships); generates and applies the single initial migration at ~H3.5, with the three roles | Reference seed: platform (plans, library skills, ~100 questions, platform admin) + `provisionTenant`-based seeds for **FirstGear** (12 cars, 6 scooters, 2 simulators, 10 instructors, rosters, rates, one user per role) |
+| **Tenancy core:** `withTenant` / `withUser` / `withPlatform`, tenant-resolution middleware (`/t/:slug`, status checks, token `tid` match), `provisionTenant()` | `db:reset` / `db:seed` scripts; SQL smoke tests: overlapping reservation fails; query without tenant context returns 0 rows; cross-tenant FK insert fails |
+| Auth: phone OTP (console driver), staff email + password, refresh rotation, **memberships + `select-tenant`**, `me`, RBAC middleware + permission map | Integration-test harness: per-test tenant factory (two schools by default), factories for learners, instructors, vehicles, enrollments; the generic **isolation test** helper |
 
-Critical integration tests written in this phase (not later): concurrent booking of one slot → one 201 and the rest 409; booking during leave rejected by DB; late cancel counts; extras billed; DL test before day 30 rejected; issued invoice can't change.
+**Gate G0 (H5):** clean DB → migrate → seed on Supabase; `app_runtime` cannot read any row without tenant context; the RLS/FK CI guard is green; OTP login → school list → `select-tenant` → `GET /t/firstgear/me` works; a second seeded school sees none of FirstGear's data.
 
-**Gate G1 (H10):** every P0 endpoint visible and callable in Swagger; critical tests green; demo seed v1 loads.
-
-### Phase 2 — Backend P1 + jobs · H10 to H12
+### Phase 1 — Backend modules, P0 · H5 to H10
 
 | Dev A | Dev B |
 |---|---|
-| Owner dashboard queries (today/week/month): revenue by stream/course/method, collections, dues ageing, car costs, breakdowns, first-try pass rate, conversion | pg-boss: lesson reminders (18:00 day before), vehicle doc/service expiry, LL expiry + DL eligibility, dues, follow-ups; "run now" admin trigger for the demo |
-| Reports: CSV export, share links (expiring token) + public report endpoint | Web Push (VAPID) send + subscriptions; breakdown instant alert routing |
-| Payroll: periods, compute from lessons/classes/test-day duty, finalise | Class sessions + attendance (if time; else P2) |
-| Story-driven demo seed (`db:seed:demo`) matching §16 | Fill test gaps on scheduling and disruptions |
+| Public signup + `provisionTenant` endpoint, tenant profile, setup checklist data, **plan-limit enforcement** (vehicles/instructors/learners) | Instructors: profiles, qualifications, rosters, leave request/approve (+ leave reservations) |
+| Enquiries: CRUD, sources, activities, follow-ups, lost/convert | Vehicles: CRUD, status, documents, services, fuel logs (calls the limit check) |
+| Learners: profile, addresses, guardians, global fuzzy search, 360 timeline | Reservation service; availability API (§7.2) |
+| Files + documents: tenant-prefixed keys, presigned/local upload, verify/reject | Booking, move, cancel with 3 h rule, countdown (`v_enrollment_usage`), extras confirmation, trial booking for enquiries |
+| Courses: read + admin edit (price changes write price history; new enrollments only) | Disruptions: leave/breakdown → impacts → suggestions → bulk apply; breakdown report endpoint |
+| Enrollments: convert from enquiry/trial, entitlements snapshot, installments; agreement signing token + signed PDF | Lesson start/complete/no-show; lesson reports + skill assessments; progress view |
+| Billing: invoice on enrollment, GST engine (tenant GSTIN/state, inclusive pricing, pure-agent government fees, per-tenant numbering, immutability), payments + allocation, dues, invoice PDF | Practice tests (mock LL, category practice) + readiness; fines + tracing; in-app notifications + console SMS adapter |
+| Licensing: journeys, transitions, LL/DL records, RTO tests, 30-day/6-month rules (from tenant settings), test-day lesson via scheduling, fail/pass follow-ups | |
+
+Critical integration tests written in this phase (not later): concurrent booking of one slot → one 201 and the rest 409; booking during leave rejected by DB; late cancel counts; extras billed; DL test before day 30 rejected; issued invoice can't change; **for every list/get/update/delete endpoint, school B gets 404/empty on school A's ids** (generated by the isolation helper); plan limit returns `PLAN_LIMIT_REACHED`.
+
+**Gate G1 (H10):** every P0 endpoint visible and callable in Swagger; critical and isolation tests green; demo seed v1 loads.
+
+### Phase 2 — Backend P1 + jobs + platform admin · H10 to H12
+
+| Dev A | Dev B |
+|---|---|
+| Owner dashboard queries (today/week/month, tenant timezone): revenue by stream/course/method, collections, dues ageing, car costs, breakdowns, first-try pass rate, conversion | **Platform admin API** (`/platform/*`): list/search schools with usage vs limits, create, suspend/reactivate, set status, change plan/overrides, extend trial |
+| Reports: CSV export, share links (expiring token, tenant-bound) + public report endpoint | pg-boss: **tenant fan-out** crons — lesson reminders (18:00 tenant time), vehicle doc/service expiry, LL expiry + DL eligibility, dues, follow-ups; "run now" admin trigger for the demo |
+| Payroll: periods, compute from lessons/classes/test-day duty, finalise (feature-gated by plan) | Web Push (VAPID) send + subscriptions; breakdown instant alert routing |
+| Story-driven demo seed (`db:seed:demo`): FirstGear (full) + a second small school (`starter` plan) | Class sessions + attendance (if time; else P2); fill test gaps on scheduling and disruptions |
 
 **Gate G2 (H12):** backend feature-complete for P0 + P1 in scope; **API frozen** (only additive changes from here); OpenAPI snapshot committed to `docs/api/`.
 
@@ -2245,25 +2638,26 @@ Critical integration tests written in this phase (not later): concurrent booking
 
 | Dev A | Dev B |
 |---|---|
-| API client (auth header, refresh-on-401, error envelope), TanStack Query setup, typed hooks from shared schemas | Vite + React + TS app, Tailwind + shadcn, theme tokens |
-| Auth screens: phone OTP for learner/guardian, email + password for staff; route guards by role | Layouts: Staff sidebar, Mobile bottom tabs, Public; role home routing |
+| API client (auth header, refresh-on-401, error envelope, **base path `/api/v1/t/:slug`**), TanStack Query setup with tenant-scoped keys, typed hooks from shared schemas | Vite + React + TS app, Tailwind + shadcn, theme tokens (tenant brand colour override) |
+| Auth screens: phone OTP for learner/guardian, email + password for staff; **school picker**; route guards by role; tenant context provider (loads school profile, plan, status banners) | Layouts: Staff sidebar, Mobile bottom tabs, Public, Platform; role home routing under `/t/:slug` |
 | Global search (Ctrl/⌘ K) component | Common components: DataTable, forms, date/time pickers, StatusBadge, MoneyText, Empty/Error states, ConfirmDialog, CameraCapture, SignaturePad |
-| | PWA: manifest, icons, `sw.ts` precache + runtime caching, install prompt, update toast |
+| | PWA: manifest, icons, `sw.ts` precache + runtime caching, install prompt, update toast, cache wipe on school switch/logout |
 
-**Gate G3 (H14):** every seeded role logs in on the installed PWA and lands on its home screen.
+**Gate G3 (H14):** every seeded role logs in on the installed PWA, picks its school if it has several, and lands on its home screen under `/t/:slug`.
 
 ### Phase 4 — Frontend modules · H14 to H21
 
 | Dev A | Dev B |
 |---|---|
-| Enquiry board + enquiry form + trial booking dialog | Staff day scheduler (instructors/vehicles × 6 AM–8 PM, drag to move, greyed absences) |
-| Learner 360 + documents (camera capture, verify) | Learner booking flow (mobile): slots, woman-instructor filter, pick-up, extras prompt, move/cancel with cutoff warnings |
-| Enrollment wizard + mobile signing page | Instructor app: Today, start/complete, lesson report with skill chips, breakdown button, fuel log |
-| Billing: invoices, record payment, dues list, invoice PDF view | Disruption Center |
-| Licence board (Kanban + expiring tab) + test result actions | Progress matrix (instructor/learner/guardian), practice test screens, readiness board |
-| Owner dashboard + share link + public report view; payroll screen (P1) | Fleet: vehicle list with badges, vehicle profile tabs, fines + trace; notification inbox + push opt-in |
+| **Signup + onboarding wizard + setup checklist**; settings (school profile, courses and prices, rules) | Staff day scheduler (instructors/vehicles × 6 AM–8 PM, drag to move, greyed absences) |
+| Enquiry board + enquiry form (also the public `/t/:slug/enquire` page) + trial booking dialog | Learner booking flow (mobile): slots, woman-instructor filter, pick-up, extras prompt, move/cancel with cutoff warnings |
+| Learner 360 + documents (camera capture, verify) | Instructor app: Today, start/complete, lesson report with skill chips, breakdown button, fuel log |
+| Enrollment wizard + mobile signing page | Disruption Center |
+| Billing: invoices, record payment, dues list, invoice PDF view | Progress matrix (instructor/learner/guardian), practice test screens, readiness board |
+| Licence board (Kanban + expiring tab) + test result actions | Fleet: vehicle list with badges, vehicle profile tabs, fines + trace; notification inbox + push opt-in |
+| Owner dashboard + share link + public report view; plan/usage page with limit and trial banners; payroll screen (P1) | **Platform admin UI** (`/platform`): schools table, status/plan actions, usage bars |
 
-**Gate G4 (H21):** the §16 demo script runs end to end in the browser on the demo seed.
+**Gate G4 (H21):** the §16 demo script runs end to end in the browser on the demo seed, including signing up a new school and the isolation check.
 
 ### Phase 5 — Hardening and demo · H21 to H24
 
@@ -2275,9 +2669,9 @@ Critical integration tests written in this phase (not later): concurrent booking
 
 | Priority | Requirements | Rule |
 |---|---|---|
-| **P0 — must demo** | R1.1–R1.7, R2.1, R2.3, R2.4, R2.6–R2.9, R3.1, R3.2, R4.1, R4.2, R4.4, R5.1, R5.3–R5.5, R6.2, R6.3, R6.5 (basic) | Built in Phases 1 + 4; never cut |
-| **P1 — planned** | R1.8, R2.2 bulk tools, R2.5, R3.3–R3.5, R4.3, R4.5, R4.6, R5.2, R5.6, R6.1, R6.4, R6.6 | Built in Phases 1–2 + 4; cut from the bottom if a gate slips |
-| **P2 — stretch** | Offline outbox for lesson reports, class sessions UI, credit notes/refunds UI, SSE live updates, Marathi/Hindi, payment gateway, real SMS/WhatsApp provider, admin System page | Only after G4 |
+| **P0 — must demo** | R1.1–R1.7, R2.1, R2.3, R2.4, R2.6–R2.9, R3.1, R3.2, R4.1, R4.2, R4.4, R5.1, R5.3–R5.5, R6.2, R6.3, R6.5 (basic); **SaaS: S1–S6** (§2) | Built in Phases 0–1 + 4; never cut. Isolation (S2) is never cut and never deferred |
+| **P1 — planned** | R1.8, R2.2 bulk tools, R2.5, R3.3–R3.5, R4.3, R4.5, R4.6, R5.2, R5.6, R6.1, R6.4, R6.6; S7, S8 | Built in Phases 1–2 + 4; cut from the bottom if a gate slips |
+| **P2 — stretch** | Offline outbox for lesson reports, class sessions UI, credit notes/refunds UI, SSE live updates, Marathi/Hindi, payment gateway, real SMS/WhatsApp provider, admin System page, subscription billing, custom domains/subdomains, impersonation, tenant data export UI | Only after G4 |
 
 **Slip rule:** if a gate is missed by more than 1 hour, move the lowest P1 items of that phase to P2 and say so at the sync. Tables for P2 features still ship in the initial migration, so nothing needs a schema change later.
 
@@ -2285,12 +2679,13 @@ Critical integration tests written in this phase (not later): concurrent booking
 
 ## 14. Collaboration workflow
 
+- **Tenancy in review:** reviewers check the three tenancy rules from §13.2 on every PR (no raw pool, new tables get RLS + composite FKs, isolation test present).
 - **Branches:** `main` is always deployable. Short-lived branches `feat/<module>-<thing>`, `fix/…`, `chore/…`. Squash merge.
 - **Commits:** Conventional Commits (`feat(scheduling): add availability endpoint`).
 - **PRs:** small (< 400 lines where possible), template with "what / why / how tested / screenshots", CI green, one approval.
 - **Migrations:** pull `main` → generate → commit migration + schema in the same PR. If two PRs both add migrations, the second rebases, deletes its generated file, regenerates. Announce migration PRs in chat. Never edit a merged migration.
 - **Syncs:** 10-minute sync at every gate (H4, H10, H12, H14, H21) plus a quick check-in at H7 and H17: done / next / blocked / contract changes. Decisions go to `docs/adr/` (5-line ADRs).
-- **Definition of done:** shared schema updated, API + UI built, permission checks, happy-path + one failure-path test, loading/empty/error states, mobile checked (if a mobile screen), seed data updated, no console errors.
+- **Definition of done:** shared schema updated, API + UI built, permission checks, tenant-isolation case (school B cannot see school A), happy-path + one failure-path test, loading/empty/error states, mobile checked (if a mobile screen), seed data updated, no console errors.
 - **Questions:** anything this plan doesn't settle gets raised before it's built (rule from kickoff). Record the answer in §15 and the plan.
 
 ---
@@ -2311,22 +2706,31 @@ Each has a **[DEFAULT]** we build with until answered.
 | Q8 | Are instructors paid for late-cancelled and no-show lessons? | Yes |
 | Q9 | Can a learner move a lesson inside the 3-hour window? | No (only cancel, which counts); staff can override |
 | Q10 | Real SMS/WhatsApp/payment gateway in the demo, or mocked? | Mocked adapters; UPI shown as QR + manual confirm |
-| Q11 | Single school or multi-branch? | Single school |
+| Q11 | ~~Single school or multi-branch?~~ **Answered: multi-tenant SaaS** (shared schema + RLS, path prefix, memberships, light SaaS layer). Still open: **branches inside one school** | One tenant = one school; branches out of scope |
 | Q12 | Languages: English only, or Marathi/Hindi too? | English, i18n-ready |
 | Q13 | Local Supabase via CLI (Docker) or a hosted Supabase project? Where do we deploy (Render/Railway/Fly + Vercel/Netlify, VPS)? | Hosted Supabase project for dev (shared by both devs); deploy target TBD |
 | Q14 | Learners need an LL before on-road lessons. Enforce (block booking after N lessons without LL) or just warn? | Warn on staff screens |
+| Q15 | **Product name** for the SaaS (UI title, package scope, manifest, landing page, emails)? | Working name "Driving School SaaS", package scope `@dsms`; rename is a find/replace |
+| Q16 | Plan tiers: names, limits, prices, and which features are gated? | `starter` / `growth` / `scale` as in §3A.5; prices informational only |
+| Q17 | Trial length and what happens at trial end with no payment? | 14 days; platform admin sets `past_due` / `suspended` manually |
+| Q18 | Who may create a school: anyone (self-serve) or invite/approval by platform admin? | Self-serve with OTP + rate limit; platform admin can suspend |
+| Q19 | Can the same phone be a learner at school A and an instructor at school B? Same person, different roles per school? | Yes (memberships); one global account per phone/email |
+| Q20 | Terms of service, privacy policy and data-processing addendum for schools, and data export/deletion when a school leaves? | Placeholder pages; 30-day read-only export then purge (§3A.4) |
+| Q21 | Should schools be able to use their own sender ID / WhatsApp number for notifications? | Platform default sender; per-tenant override stored in settings, unused in demo |
 
 ---
 
 ## 16. Demo script
 
-1. **Enquiries:** Log three enquiries (call: scooter student; WhatsApp: nervous office worker wanting a trial; walk-in: father enrolling his 18-year-old son). Show overdue follow-up badge.
-2. **Trial → enrollment:** Book the office worker's trial (woman instructor, home pick-up). Complete it. Convert to Car + Licence: wizard is pre-filled, documents captured on phone camera, signing link opened on a phone and signed. Invoice issued (50% paid by UPI).
-3. **7 AM rush:** Open Monday's day grid. Mark an instructor sick → Disruption Center suggests replacements → apply all → learners notified. Car at garage greyed out. On a phone, a learner books the last free 7:00 slot; a second phone tries the same slot at the same moment → "Just taken, here are 3 other times". Learner cancels a lesson 2 h ahead → warning → countdown shows it used. Book past the 20th lesson → "Extra lesson ₹450".
-4. **Progress:** Instructor completes a lesson on their phone (offline mode on), rates reverse parking "needs practice", hill start "introduced"; goes online → syncs. Another instructor opens the learner → skill matrix. Guardian sees the same on their phone. Learner takes a mock LL test; readiness board updates.
-5. **Licence:** Licence board: learner with LL issued 20 days ago → DL booking before day 30 refused with the eligible date; LL expiring in 10 days flagged. Book DL test → test-day lesson auto-reserves the practised car; second installment due date set. Record fail → extras + new date; record pass for another learner → review request + Car Learner offer.
-6. **Car 7:** Instructor taps "Report breakdown" at 6:15 → manager gets push + SMS instantly → affected lessons moved to a free car → learners notified. Vehicle profile: insurance expiring next week (reminder), service due. Enter a red-light fine for 08:42 → traced to instructor and learner.
-7. **Owner:** Dashboard this month: revenue by stream and course, cash/card/UPI split, who owes what, cost per car and breakdowns, first-try pass rate, enquiry conversion. GST invoice PDF with government fee shown apart. Run payroll for the month. Share the dashboard by link; open it in a private window.
+1. **A new school signs up (SaaS):** On the public site, sign up "Roadstar Motor Training" with a phone OTP → school lands in the setup checklist with starter courses and prices already there → change one course price → copy the public enquiry link. Open the platform admin in another window: the new school appears as `trialing` on the `starter` plan.
+2. **Enquiries (in FirstGear):** Log three enquiries (call: scooter student; WhatsApp: nervous office worker wanting a trial; walk-in: father enrolling his 18-year-old son). Show overdue follow-up badge.
+3. **Trial → enrollment:** Book the office worker's trial (woman instructor, home pick-up). Complete it. Convert to Car + Licence: wizard is pre-filled, documents captured on phone camera, signing link opened on a phone and signed. Invoice issued (50% paid by UPI).
+4. **7 AM rush:** Open Monday's day grid. Mark an instructor sick → Disruption Center suggests replacements → apply all → learners notified. Car at garage greyed out. On a phone, a learner books the last free 7:00 slot; a second phone tries the same slot at the same moment → "Just taken, here are 3 other times". Learner cancels a lesson 2 h ahead → warning → countdown shows it used. Book past the 20th lesson → "Extra lesson ₹450".
+5. **Progress:** Instructor completes a lesson on their phone (offline mode on), rates reverse parking "needs practice", hill start "introduced"; goes online → syncs. Another instructor opens the learner → skill matrix. Guardian sees the same on their phone. Learner takes a mock LL test; readiness board updates.
+6. **Licence:** Licence board: learner with LL issued 20 days ago → DL booking before day 30 refused with the eligible date; LL expiring in 10 days flagged. Book DL test → test-day lesson auto-reserves the practised car; second installment due date set. Record fail → extras + new date; record pass for another learner → review request + Car Learner offer.
+7. **Car 7:** Instructor taps "Report breakdown" at 6:15 → manager gets push + SMS instantly → affected lessons moved to a free car → learners notified. Vehicle profile: insurance expiring next week (reminder), service due. Enter a red-light fine for 08:42 → traced to instructor and learner.
+8. **Owner:** Dashboard this month: revenue by stream and course, cash/card/UPI split, who owes what, cost per car and breakdowns, first-try pass rate, enquiry conversion. GST invoice PDF with government fee shown apart. Run payroll for the month. Share the dashboard by link; open it in a private window.
+9. **Isolation and plan limits:** Log in as FirstGear's owner: 150 learners. Switch school with the picker (one phone is a member of both) → Roadstar shows none of them. Paste a FirstGear learner URL into Roadstar → 404. In Roadstar (starter plan, 3-vehicle cap) add a fourth vehicle → "Plan limit reached". In the platform admin: suspend Roadstar → its users see "School suspended"; reactivate.
 
 ---
 
@@ -2335,8 +2739,13 @@ Each has a **[DEFAULT]** we build with until answered.
 | Risk | Mitigation |
 |---|---|
 | Scope is large for two people | P0/P1/P2 priorities (§13); demo script defines "done"; cut P2 first |
-| Scheduling bugs (overlaps, time zones) | DB exclusion constraints as final guard; concurrency test in Phase 1; IST helpers in `shared/time.ts`; CI runs in `TZ=UTC` |
+| Scheduling bugs (overlaps, time zones) | DB exclusion constraints as final guard; concurrency test in Phase 1; timezone helpers in `shared/time.ts`; CI runs in `TZ=UTC` |
 | Migration conflicts | Single gatekeeper, rebase-and-regenerate rule |
+| **Cross-tenant data leak** (worst-case failure of a SaaS) | Three layers (§3A.2): token/path match, `withTenant` only, forced RLS + composite FKs; CI guard; generated cross-tenant test suite; runtime role has no `BYPASSRLS`; `withPlatform` import restricted by lint |
+| Tenancy plumbing slows the first hours | Generated: RLS block, composite FKs (`tenantRef()`), isolation tests come from helpers, not hand-written; Phase 0 is extended to 4 h on purpose |
+| RLS or composite-FK pitfalls (missing `tenant_id` in a policy, `FOR ALL` policies OR-ing, pooler losing the setting) | `set_config(..., true)` inside the transaction only; a failing-closed default (`NULL` tenant → zero rows); SQL smoke tests at G0; library tables use explicit read vs write policies |
+| Scope: SaaS layer on top of a 24 h build | SaaS is deliberately *light* (§3A.1): no payments, no impersonation, no custom domains; platform admin is one list screen + three actions |
+| Shared-DB noisy neighbour (one large school) | Per-tenant rate limits on heavy routes; indexes lead with `tenant_id` where lists are tenant-wide; partitioning option noted in §6.7 |
 | Supabase pooler quirks with pg-boss / prepared statements | Use direct/session connection (5432) |
 | iOS push limitations | In-app inbox + SMS fallback; install hint |
 | Demo data looks fake | Story-driven demo seed matching the scenes |
@@ -2362,3 +2771,9 @@ Each has a **[DEFAULT]** we build with until answered.
 | Entitlement | What an enrollment includes (e.g. 20 practical lessons), snapshotted at enrollment |
 | Reservation | A row that blocks an instructor, vehicle or learner for a time range; basis of the no-double-booking guarantee |
 | Disruption | An event (sick instructor, breakdown) that affects booked lessons and needs resolving |
+| Tenant | One driving school using the platform; every business row belongs to exactly one |
+| Membership | A user's link to a school, with roles granted inside it (`tenant_memberships`, `membership_roles`) |
+| RLS | Row-Level Security: Postgres filters every query to rows whose `tenant_id` equals the current school |
+| Platform admin | SaaS operator account (not a school role) that manages schools, plans and suspensions |
+| Provisioning | Creating a school with its owner, profile, settings and starter templates in one transaction (`provisionTenant`) |
+| Slug | The school's URL name in `/t/<slug>` |
