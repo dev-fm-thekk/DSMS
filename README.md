@@ -4,7 +4,8 @@ A multi-tenant platform for driving schools: enquiries → trial → enrollment 
 
 - **Plan, architecture, DB design, phases:** [PLAN.md](PLAN.md)
 - **Decisions:** [docs/adr](docs/adr)
-- **Status:** Phase 0 (backend + database foundation) is done. Frontend is parked until the backend API is frozen (PLAN.md §13).
+- **Status:** Phase 0 (backend + database foundation) is done. Phase 1, Dev A: school signup, profile, usage and plan limits, settings, courses, enquiries (with the school's public enquiry form) and learners (search, addresses, guardians, logins, timeline) are built; documents (upload from the camera, review, requirement checklist) and enrollments (price snapshot, payment schedule, agreement signed from an SMS link / in the app / at the desk, activation, hold / cancel / complete, course countdown) and billing (GST invoices raised when an enrollment starts, payments with receipts, credit notes and refunds, dues ageing, PDFs) are built; licensing is next. Run `pnpm db:migrate` after pulling: there are new migrations (0009, 0010). Frontend is parked until the backend API is frozen (PLAN.md §13).
+- **Building a module:** [docs/MODULES.md](docs/MODULES.md) is the checklist; [ADR 0004](docs/adr/0004-module-structure-and-data-access.md) has the rules.
 
 ```
 shared/     @dsms/shared    enums, money/GST maths, time helpers, error codes, permissions, Zod schemas (used by both sides)

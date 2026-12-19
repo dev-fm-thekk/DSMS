@@ -20,7 +20,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   } else if ((err as { type?: string })?.type === 'entity.parse.failed') {
     appErr = new AppError('VALIDATION_ERROR', { message: 'The request body is not valid JSON.' });
   } else if ((err as { type?: string })?.type === 'entity.too.large') {
-    appErr = new AppError('VALIDATION_ERROR', { message: 'The request body is too large.' });
+    appErr = new AppError('PAYLOAD_TOO_LARGE', { message: 'The request body is too large.' });
   } else {
     appErr = mapDbError(err) ?? new AppError('INTERNAL', { cause: err });
   }

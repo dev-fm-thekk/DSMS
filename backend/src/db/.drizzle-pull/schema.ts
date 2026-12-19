@@ -1,22 +1,22 @@
 import {
   pgTable,
   pgSchema,
+  uniqueIndex,
   foreignKey,
-  unique,
   pgPolicy,
   check,
   uuid,
   text,
-  jsonb,
-  timestamp,
-  integer,
-  index,
-  inet,
-  smallint,
-  uniqueIndex,
   varchar,
+  timestamp,
+  index,
+  unique,
   bigint,
   char,
+  inet,
+  smallint,
+  jsonb,
+  integer,
   date,
   time,
   boolean,
@@ -561,105 +561,6 @@ export const vehicleUsagePurposeInApp = app.enum('vehicle_usage_purpose', [
   'other',
 ]);
 
-export const accessTokensInApp = app.table(
-  'access_tokens',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    purpose: tokenPurposeInApp().notNull(),
-    tokenHash: text('token_hash').notNull(),
-    subjectId: uuid('subject_id').notNull(),
-    payload: jsonb().default({}).notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
-    maxUses: integer('max_uses'),
-    useCount: integer('use_count').default(0).notNull(),
-    lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'string' }),
-    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
-    createdBy: uuid('created_by'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'access_tokens_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'access_tokens_created_by_fkey',
-    }),
-    unique('access_tokens_token_hash_key').on(table.tenantId, table.tokenHash),
-    unique('access_tokens_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('access_tokens_max_uses_check', sql`max_uses > 0`),
-  ],
-);
-
-export const authSessionsInApp = app.table(
-  'auth_sessions',
-  {
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    userId: uuid('user_id').notNull(),
-    refreshTokenHash: text('refresh_token_hash').notNull(),
-    familyId: uuid('family_id').notNull(),
-    userAgent: text('user_agent'),
-    ip: inet(),
-    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
-    rotatedAt: timestamp('rotated_at', { withTimezone: true, mode: 'string' }),
-    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
-    revokeReason: text('revoke_reason'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    index('auth_sessions_user_active_idx')
-      .using('btree', table.userId.asc().nullsLast().op('uuid_ops'))
-      .where(sql`(revoked_at IS NULL)`),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [usersInApp.id],
-      name: 'auth_sessions_user_id_fkey',
-    }).onDelete('cascade'),
-    unique('auth_sessions_refresh_token_hash_key').on(table.refreshTokenHash),
-  ],
-);
-
-export const otpChallengesInApp = app.table(
-  'otp_challenges',
-  {
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    destination: text().notNull(),
-    purpose: otpPurposeInApp().notNull(),
-    codeHash: text('code_hash').notNull(),
-    attempts: smallint().default(0).notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
-    consumedAt: timestamp('consumed_at', { withTimezone: true, mode: 'string' }),
-    ip: inet(),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    index('otp_challenges_lookup_idx').using(
-      'btree',
-      table.destination.asc().nullsLast().op('text_ops'),
-      table.purpose.asc().nullsLast().op('enum_ops'),
-      table.createdAt.desc().nullsFirst().op('enum_ops'),
-    ),
-    check('otp_challenges_attempts_check', sql`(attempts >= 0) AND (attempts <= 5)`),
-  ],
-);
-
 export const usersInApp = app.table(
   'users',
   {
@@ -710,12 +611,12 @@ export const usersInApp = app.table(
    FROM tenant_memberships m
   WHERE ((m.user_id = users.id) AND (m.tenant_id = current_tenant_id()) AND (m.status <> 'removed'::membership_status))))`,
     }),
+    check('users_check', sql`(email IS NOT NULL) OR (phone IS NOT NULL)`),
     check(
       'users_full_name_check',
       sql`(length(btrim(full_name)) >= 2) AND (length(btrim(full_name)) <= 120)`,
     ),
     check('users_phone_check', sql`(phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text`),
-    check('users_check', sql`(email IS NOT NULL) OR (phone IS NOT NULL)`),
   ],
 );
 
@@ -775,6 +676,105 @@ export const filesInApp = app.table(
   ],
 );
 
+export const authSessionsInApp = app.table(
+  'auth_sessions',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    userId: uuid('user_id').notNull(),
+    refreshTokenHash: text('refresh_token_hash').notNull(),
+    familyId: uuid('family_id').notNull(),
+    userAgent: text('user_agent'),
+    ip: inet(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
+    rotatedAt: timestamp('rotated_at', { withTimezone: true, mode: 'string' }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
+    revokeReason: text('revoke_reason'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('auth_sessions_user_active_idx')
+      .using('btree', table.userId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(revoked_at IS NULL)`),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [usersInApp.id],
+      name: 'auth_sessions_user_id_fkey',
+    }).onDelete('cascade'),
+    unique('auth_sessions_refresh_token_hash_key').on(table.refreshTokenHash),
+  ],
+);
+
+export const otpChallengesInApp = app.table(
+  'otp_challenges',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    destination: text().notNull(),
+    purpose: otpPurposeInApp().notNull(),
+    codeHash: text('code_hash').notNull(),
+    attempts: smallint().default(0).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true, mode: 'string' }),
+    ip: inet(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('otp_challenges_lookup_idx').using(
+      'btree',
+      table.destination.asc().nullsLast().op('text_ops'),
+      table.purpose.asc().nullsLast().op('enum_ops'),
+      table.createdAt.desc().nullsFirst().op('enum_ops'),
+    ),
+    check('otp_challenges_attempts_check', sql`(attempts >= 0) AND (attempts <= 5)`),
+  ],
+);
+
+export const accessTokensInApp = app.table(
+  'access_tokens',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    purpose: tokenPurposeInApp().notNull(),
+    tokenHash: text('token_hash').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    payload: jsonb().default({}).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
+    maxUses: integer('max_uses'),
+    useCount: integer('use_count').default(0).notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'string' }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'access_tokens_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'access_tokens_tenant_id_fkey',
+    }),
+    unique('access_tokens_token_hash_key').on(table.tenantId, table.tokenHash),
+    unique('access_tokens_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('access_tokens_max_uses_check', sql`max_uses > 0`),
+  ],
+);
+
 export const tenantProfileInApp = app.table(
   'tenant_profile',
   {
@@ -804,14 +804,14 @@ export const tenantProfileInApp = app.table(
       table.logoFileId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
+      columns: [table.tenantId, table.logoFileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'tenant_profile_logo_file_id_fkey',
+    }),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'tenant_profile_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.logoFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'tenant_profile_logo_file_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -825,11 +825,11 @@ export const tenantProfileInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
+    check('tenant_profile_brand_colour_check', sql`brand_colour ~ '^#[0-9A-Fa-f]{6}$'::text`),
     check(
       'tenant_profile_gstin_check',
       sql`(gstin)::text ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'::text`,
     ),
-    check('tenant_profile_brand_colour_check', sql`brand_colour ~ '^#[0-9A-Fa-f]{6}$'::text`),
   ],
 );
 
@@ -861,9 +861,9 @@ export const instructorsInApp = app.table(
   },
   (table) => [
     foreignKey({
-      columns: [table.updatedBy],
+      columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
-      name: 'instructors_updated_by_fkey',
+      name: 'instructors_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId],
@@ -871,14 +871,14 @@ export const instructorsInApp = app.table(
       name: 'instructors_tenant_id_fkey',
     }),
     foreignKey({
+      columns: [table.updatedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'instructors_updated_by_fkey',
+    }),
+    foreignKey({
       columns: [table.userId],
       foreignColumns: [usersInApp.id],
       name: 'instructors_user_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'instructors_created_by_fkey',
     }),
     unique('instructors_user_id_key').on(table.tenantId, table.userId),
     unique('instructors_employee_code_key').on(table.tenantId, table.employeeCode),
@@ -919,19 +919,19 @@ export const instructorPayRatesInApp = app.table(
       table.instructorId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'instructor_pay_rates_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'instructor_pay_rates_instructor_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'instructor_pay_rates_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.instructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'instructor_pay_rates_instructor_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'instructor_pay_rates_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -946,11 +946,11 @@ export const instructorPayRatesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('instructor_pay_rates_hourly_rate_paise_check', sql`hourly_rate_paise > 0`),
     check(
       'instructor_pay_rates_check',
       sql`(effective_to IS NULL) OR (effective_to >= effective_from)`,
     ),
+    check('instructor_pay_rates_hourly_rate_paise_check', sql`hourly_rate_paise > 0`),
   ],
 );
 
@@ -1013,24 +1013,24 @@ export const instructorShiftAssignmentsInApp = app.table(
       table.shiftTemplateId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'instructor_shift_assignments_tenant_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'instructor_shift_assignments_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
       name: 'instructor_shift_assignments_instructor_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.shiftTemplateId],
-      foreignColumns: [shiftTemplatesInApp.id, shiftTemplatesInApp.tenantId],
+      foreignColumns: [shiftTemplatesInApp.tenantId, shiftTemplatesInApp.id],
       name: 'instructor_shift_assignments_shift_template_id_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'instructor_shift_assignments_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'instructor_shift_assignments_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -1045,11 +1045,11 @@ export const instructorShiftAssignmentsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('instructor_shift_assignments_weekday_check', sql`(weekday >= 1) AND (weekday <= 7)`),
     check(
       'instructor_shift_assignments_check',
       sql`(effective_to IS NULL) OR (effective_to >= effective_from)`,
     ),
+    check('instructor_shift_assignments_weekday_check', sql`(weekday >= 1) AND (weekday <= 7)`),
   ],
 );
 
@@ -1092,29 +1092,29 @@ export const vehicleDocumentsInApp = app.table(
       table.expiresOn.desc().nullsFirst().op('date_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'vehicle_documents_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'vehicle_documents_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.fileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'vehicle_documents_file_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'vehicle_documents_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.fileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'vehicle_documents_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'vehicle_documents_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'vehicle_documents_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'vehicle_documents_vehicle_id_fkey',
     }),
     unique('vehicle_documents_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -1124,11 +1124,295 @@ export const vehicleDocumentsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('vehicle_documents_cost_paise_check', sql`cost_paise >= 0`),
     check(
       'vehicle_documents_check',
       sql`(expires_on IS NULL) OR (issued_on IS NULL) OR (expires_on > issued_on)`,
     ),
+    check('vehicle_documents_cost_paise_check', sql`cost_paise >= 0`),
+  ],
+);
+
+export const vehicleIncidentsInApp = app.table(
+  'vehicle_incidents',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    vehicleId: uuid('vehicle_id').notNull(),
+    incidentType: incidentTypeInApp('incident_type').notNull(),
+    severity: incidentSeverityInApp().default('medium').notNull(),
+    status: incidentStatusInApp().default('reported').notNull(),
+    reportedBy: uuid('reported_by').notNull(),
+    reportedAt: timestamp('reported_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    lessonId: uuid('lesson_id'),
+    locationText: text('location_text'),
+    latitude: numeric({ precision: 9, scale: 6 }),
+    longitude: numeric({ precision: 9, scale: 6 }),
+    description: text().notNull(),
+    expectedBackAt: timestamp('expected_back_at', { withTimezone: true, mode: 'string' }),
+    acknowledgedBy: uuid('acknowledged_by'),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true, mode: 'string' }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'string' }),
+    resolutionNotes: text('resolution_notes'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (table) => [
+    index('vehicle_incidents_acknowledged_by_fk_idx').using(
+      'btree',
+      table.acknowledgedBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('vehicle_incidents_lesson_id_fk_idx').using(
+      'btree',
+      table.lessonId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('vehicle_incidents_reported_by_fk_idx').using(
+      'btree',
+      table.reportedBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('vehicle_incidents_vehicle_idx').using(
+      'btree',
+      table.vehicleId.asc().nullsLast().op('uuid_ops'),
+      table.reportedAt.desc().nullsFirst().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.acknowledgedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_incidents_acknowledged_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_incidents_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'vehicle_incidents_lesson_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.reportedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_incidents_reported_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'vehicle_incidents_tenant_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.updatedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_incidents_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'vehicle_incidents_vehicle_id_fkey',
+    }),
+    unique('vehicle_incidents_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('vehicle_incidents_check', sql`(resolved_at IS NULL) OR (resolved_at >= reported_at)`),
+    check(
+      'vehicle_incidents_latitude_check',
+      sql`(latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)`,
+    ),
+    check(
+      'vehicle_incidents_longitude_check',
+      sql`(longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)`,
+    ),
+  ],
+);
+
+export const vehicleServiceRecordsInApp = app.table(
+  'vehicle_service_records',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    vehicleId: uuid('vehicle_id').notNull(),
+    serviceType: serviceTypeInApp('service_type').notNull(),
+    status: serviceStatusInApp().default('scheduled').notNull(),
+    incidentId: uuid('incident_id'),
+    scheduledFor: date('scheduled_for'),
+    startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
+    odometerKm: integer('odometer_km'),
+    vendorName: text('vendor_name'),
+    description: text(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    costPaise: bigint('cost_paise', { mode: 'number' }).default(0).notNull(),
+    billFileId: uuid('bill_file_id'),
+    nextDueOn: date('next_due_on'),
+    nextDueOdometerKm: integer('next_due_odometer_km'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (table) => [
+    index('vehicle_service_due_idx')
+      .using('btree', table.nextDueOn.asc().nullsLast().op('date_ops'))
+      .where(sql`(status = 'completed'::service_status)`),
+    index('vehicle_service_records_bill_file_id_fk_idx').using(
+      'btree',
+      table.billFileId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('vehicle_service_records_incident_id_fk_idx').using(
+      'btree',
+      table.incidentId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('vehicle_service_records_vehicle_id_fk_idx').using(
+      'btree',
+      table.vehicleId.asc().nullsLast().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.tenantId, table.billFileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'vehicle_service_records_bill_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_service_records_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.incidentId],
+      foreignColumns: [vehicleIncidentsInApp.tenantId, vehicleIncidentsInApp.id],
+      name: 'vehicle_service_records_incident_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'vehicle_service_records_tenant_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.updatedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_service_records_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'vehicle_service_records_vehicle_id_fkey',
+    }),
+    unique('vehicle_service_records_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check(
+      'vehicle_service_records_check',
+      sql`(completed_at IS NULL) OR (started_at IS NULL) OR (completed_at >= started_at)`,
+    ),
+    check(
+      'vehicle_service_records_check1',
+      sql`(status <> 'completed'::service_status) OR (completed_at IS NOT NULL)`,
+    ),
+    check('vehicle_service_records_cost_paise_check', sql`cost_paise >= 0`),
+    check('vehicle_service_records_next_due_odometer_km_check', sql`next_due_odometer_km >= 0`),
+    check('vehicle_service_records_odometer_km_check', sql`odometer_km >= 0`),
+  ],
+);
+
+export const fuelLogsInApp = app.table(
+  'fuel_logs',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    vehicleId: uuid('vehicle_id').notNull(),
+    filledAt: timestamp('filled_at', { withTimezone: true, mode: 'string' }).notNull(),
+    quantity: numeric({ precision: 8, scale: 2 }).notNull(),
+    unit: fuelUnitInApp().default('litre').notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    costPaise: bigint('cost_paise', { mode: 'number' }).notNull(),
+    odometerKm: integer('odometer_km').notNull(),
+    paymentMethod: paymentMethodInApp('payment_method'),
+    filledBy: uuid('filled_by').notNull(),
+    receiptFileId: uuid('receipt_file_id'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (table) => [
+    index('fuel_logs_filled_by_fk_idx').using(
+      'btree',
+      table.filledBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('fuel_logs_receipt_file_id_fk_idx').using(
+      'btree',
+      table.receiptFileId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('fuel_logs_vehicle_time_idx').using(
+      'btree',
+      table.vehicleId.asc().nullsLast().op('timestamptz_ops'),
+      table.filledAt.desc().nullsFirst().op('timestamptz_ops'),
+    ),
+    foreignKey({
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'fuel_logs_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.filledBy],
+      foreignColumns: [usersInApp.id],
+      name: 'fuel_logs_filled_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.receiptFileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'fuel_logs_receipt_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'fuel_logs_tenant_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.updatedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'fuel_logs_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'fuel_logs_vehicle_id_fkey',
+    }),
+    unique('fuel_logs_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('fuel_logs_cost_paise_check', sql`cost_paise > 0`),
+    check('fuel_logs_odometer_km_check', sql`odometer_km >= 0`),
+    check('fuel_logs_quantity_check', sql`quantity > (0)::numeric`),
   ],
 );
 
@@ -1170,13 +1454,18 @@ export const instructorLeavesInApp = app.table(
       table.requestedBy.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'instructor_leaves_tenant_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'instructor_leaves_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.decidedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'instructor_leaves_decided_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
       name: 'instructor_leaves_instructor_id_fkey',
     }),
     foreignKey({
@@ -1185,14 +1474,9 @@ export const instructorLeavesInApp = app.table(
       name: 'instructor_leaves_requested_by_fkey',
     }),
     foreignKey({
-      columns: [table.decidedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'instructor_leaves_decided_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'instructor_leaves_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'instructor_leaves_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -1255,14 +1539,14 @@ export const vehiclesInApp = app.table(
       )
       .where(sql`((deleted_at IS NULL) AND (registration_number IS NOT NULL))`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'vehicles_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'vehicles_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'vehicles_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -1279,9 +1563,10 @@ export const vehiclesInApp = app.table(
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
     check(
-      'vehicles_registration_number_check',
-      sql`(registration_number)::text ~ '^[A-Z0-9]{6,12}$'::text`,
+      'vehicles_check',
+      sql`(vehicle_type = 'simulator'::vehicle_type) OR (registration_number IS NOT NULL)`,
     ),
+    check('vehicles_check1', sql`(vehicle_type <> 'car'::vehicle_type) OR is_dual_control`),
     check(
       'vehicles_manufacture_year_check',
       sql`(manufacture_year >= 1990) AND (manufacture_year <= 2100)`,
@@ -1289,195 +1574,9 @@ export const vehiclesInApp = app.table(
     check('vehicles_odometer_km_check', sql`odometer_km >= 0`),
     check('vehicles_purchase_price_paise_check', sql`purchase_price_paise >= 0`),
     check(
-      'vehicles_check',
-      sql`(vehicle_type = 'simulator'::vehicle_type) OR (registration_number IS NOT NULL)`,
+      'vehicles_registration_number_check',
+      sql`(registration_number)::text ~ '^[A-Z0-9]{6,12}$'::text`,
     ),
-    check('vehicles_check1', sql`(vehicle_type <> 'car'::vehicle_type) OR is_dual_control`),
-  ],
-);
-
-export const schemaMigrationsInApp = app.table('schema_migrations', {
-  id: text().primaryKey().notNull(),
-  checksum: text().notNull(),
-  appliedAt: timestamp('applied_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-});
-
-export const vehicleServiceRecordsInApp = app.table(
-  'vehicle_service_records',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    vehicleId: uuid('vehicle_id').notNull(),
-    serviceType: serviceTypeInApp('service_type').notNull(),
-    status: serviceStatusInApp().default('scheduled').notNull(),
-    incidentId: uuid('incident_id'),
-    scheduledFor: date('scheduled_for'),
-    startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }),
-    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
-    odometerKm: integer('odometer_km'),
-    vendorName: text('vendor_name'),
-    description: text(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    costPaise: bigint('cost_paise', { mode: 'number' }).default(0).notNull(),
-    billFileId: uuid('bill_file_id'),
-    nextDueOn: date('next_due_on'),
-    nextDueOdometerKm: integer('next_due_odometer_km'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    createdBy: uuid('created_by'),
-    updatedBy: uuid('updated_by'),
-  },
-  (table) => [
-    index('vehicle_service_due_idx')
-      .using('btree', table.nextDueOn.asc().nullsLast().op('date_ops'))
-      .where(sql`(status = 'completed'::service_status)`),
-    index('vehicle_service_records_bill_file_id_fk_idx').using(
-      'btree',
-      table.billFileId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('vehicle_service_records_incident_id_fk_idx').using(
-      'btree',
-      table.incidentId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('vehicle_service_records_vehicle_id_fk_idx').using(
-      'btree',
-      table.vehicleId.asc().nullsLast().op('uuid_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'vehicle_service_records_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'vehicle_service_records_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.incidentId],
-      foreignColumns: [vehicleIncidentsInApp.id, vehicleIncidentsInApp.tenantId],
-      name: 'vehicle_service_records_incident_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.billFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'vehicle_service_records_bill_file_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_service_records_created_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.updatedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_service_records_updated_by_fkey',
-    }),
-    unique('vehicle_service_records_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('vehicle_service_records_odometer_km_check', sql`odometer_km >= 0`),
-    check('vehicle_service_records_cost_paise_check', sql`cost_paise >= 0`),
-    check('vehicle_service_records_next_due_odometer_km_check', sql`next_due_odometer_km >= 0`),
-    check(
-      'vehicle_service_records_check',
-      sql`(completed_at IS NULL) OR (started_at IS NULL) OR (completed_at >= started_at)`,
-    ),
-    check(
-      'vehicle_service_records_check1',
-      sql`(status <> 'completed'::service_status) OR (completed_at IS NOT NULL)`,
-    ),
-  ],
-);
-
-export const fuelLogsInApp = app.table(
-  'fuel_logs',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    vehicleId: uuid('vehicle_id').notNull(),
-    filledAt: timestamp('filled_at', { withTimezone: true, mode: 'string' }).notNull(),
-    quantity: numeric({ precision: 8, scale: 2 }).notNull(),
-    unit: fuelUnitInApp().default('litre').notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    costPaise: bigint('cost_paise', { mode: 'number' }).notNull(),
-    odometerKm: integer('odometer_km').notNull(),
-    paymentMethod: paymentMethodInApp('payment_method'),
-    filledBy: uuid('filled_by').notNull(),
-    receiptFileId: uuid('receipt_file_id'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    createdBy: uuid('created_by'),
-    updatedBy: uuid('updated_by'),
-  },
-  (table) => [
-    index('fuel_logs_filled_by_fk_idx').using(
-      'btree',
-      table.filledBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('fuel_logs_receipt_file_id_fk_idx').using(
-      'btree',
-      table.receiptFileId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('fuel_logs_vehicle_time_idx').using(
-      'btree',
-      table.vehicleId.asc().nullsLast().op('timestamptz_ops'),
-      table.filledAt.desc().nullsFirst().op('timestamptz_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'fuel_logs_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'fuel_logs_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.filledBy],
-      foreignColumns: [usersInApp.id],
-      name: 'fuel_logs_filled_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.receiptFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'fuel_logs_receipt_file_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'fuel_logs_created_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.updatedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'fuel_logs_updated_by_fkey',
-    }),
-    unique('fuel_logs_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('fuel_logs_quantity_check', sql`quantity > (0)::numeric`),
-    check('fuel_logs_cost_paise_check', sql`cost_paise > 0`),
-    check('fuel_logs_odometer_km_check', sql`odometer_km >= 0`),
   ],
 );
 
@@ -1508,19 +1607,19 @@ export const enquiryActivitiesInApp = app.table(
       table.performedBy.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'enquiry_activities_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.enquiryId],
-      foreignColumns: [enquiriesInApp.id, enquiriesInApp.tenantId],
+      foreignColumns: [enquiriesInApp.tenantId, enquiriesInApp.id],
       name: 'enquiry_activities_enquiry_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
       columns: [table.performedBy],
       foreignColumns: [usersInApp.id],
       name: 'enquiry_activities_performed_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'enquiry_activities_tenant_id_fkey',
     }),
     unique('enquiry_activities_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -1598,29 +1697,29 @@ export const enquiriesInApp = app.table(
       table.nextFollowUpAt.asc().nullsLast().op('enum_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'enquiries_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.interestedCourseId],
-      foreignColumns: [coursesInApp.id, coursesInApp.tenantId],
-      name: 'enquiries_interested_course_id_fkey',
-    }),
-    foreignKey({
       columns: [table.assignedTo],
       foreignColumns: [usersInApp.id],
       name: 'enquiries_assigned_to_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'enquiries_learner_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'enquiries_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.interestedCourseId],
+      foreignColumns: [coursesInApp.tenantId, coursesInApp.id],
+      name: 'enquiries_interested_course_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'enquiries_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'enquiries_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -1636,17 +1735,17 @@ export const enquiriesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('enquiries_phone_check', sql`(phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text`),
-    check(
-      'enquiries_vehicle_type_interest_check',
-      sql`vehicle_type_interest <> 'simulator'::vehicle_type`,
-    ),
     check('enquiries_check', sql`(status = 'lost'::enquiry_status) = (lost_reason IS NOT NULL)`),
     check(
       'enquiries_check1',
       sql`(status = 'converted'::enquiry_status) = (converted_at IS NOT NULL)`,
     ),
     check('enquiries_code_present', sql`code IS NOT NULL`),
+    check('enquiries_phone_check', sql`(phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text`),
+    check(
+      'enquiries_vehicle_type_interest_check',
+      sql`vehicle_type_interest <> 'simulator'::vehicle_type`,
+    ),
   ],
 );
 
@@ -1701,29 +1800,29 @@ export const learnersInApp = app.table(
       .using('btree', table.status.asc().nullsLast().op('enum_ops'))
       .where(sql`(deleted_at IS NULL)`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'learners_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [usersInApp.id],
-      name: 'learners_user_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.sourceEnquiryId],
-      foreignColumns: [enquiriesInApp.id, enquiriesInApp.tenantId],
-      name: 'learners_source_enquiry_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'learners_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.sourceEnquiryId],
+      foreignColumns: [enquiriesInApp.tenantId, enquiriesInApp.id],
+      name: 'learners_source_enquiry_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'learners_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'learners_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [usersInApp.id],
+      name: 'learners_user_id_fkey',
     }),
     unique('learners_user_id_key').on(table.tenantId, table.userId),
     unique('learners_tenant_id_id_key').on(table.tenantId, table.id),
@@ -1735,8 +1834,8 @@ export const learnersInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('learners_phone_check', sql`(phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text`),
     check('learners_code_present', sql`code IS NOT NULL`),
+    check('learners_phone_check', sql`(phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text`),
   ],
 );
 
@@ -1772,14 +1871,9 @@ export const vehicleUsageLogsInApp = app.table(
       table.vehicleId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'vehicle_usage_logs_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'vehicle_usage_logs_vehicle_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'vehicle_usage_logs_created_by_fkey',
     }),
     foreignKey({
       columns: [table.driverUserId],
@@ -1787,14 +1881,19 @@ export const vehicleUsageLogsInApp = app.table(
       name: 'vehicle_usage_logs_driver_user_id_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_usage_logs_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'vehicle_usage_logs_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'vehicle_usage_logs_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'vehicle_usage_logs_vehicle_id_fkey',
     }),
     unique('vehicle_usage_logs_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -1805,8 +1904,8 @@ export const vehicleUsageLogsInApp = app.table(
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
     check('vehicle_usage_logs_check', sql`(ended_at IS NULL) OR (ended_at > started_at)`),
-    check('vehicle_usage_logs_start_odometer_km_check', sql`start_odometer_km >= 0`),
     check('vehicle_usage_logs_check1', sql`end_odometer_km >= start_odometer_km`),
+    check('vehicle_usage_logs_start_odometer_km_check', sql`start_odometer_km >= 0`),
   ],
 );
 
@@ -1878,33 +1977,13 @@ export const trafficFinesInApp = app.table(
       table.offenceAt.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'traffic_fines_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'traffic_fines_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'traffic_fines_lesson_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.usageLogId],
-      foreignColumns: [vehicleUsageLogsInApp.id, vehicleUsageLogsInApp.tenantId],
-      name: 'traffic_fines_usage_log_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.attributedInstructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
       name: 'traffic_fines_attributed_instructor_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.attributedLearnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
       name: 'traffic_fines_attributed_learner_id_fkey',
     }),
     foreignKey({
@@ -1913,24 +1992,44 @@ export const trafficFinesInApp = app.table(
       name: 'traffic_fines_attributed_user_id_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.recoveryInvoiceLineId],
-      foreignColumns: [invoiceLinesInApp.id, invoiceLinesInApp.tenantId],
-      name: 'traffic_fines_recovery_invoice_line_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.evidenceFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'traffic_fines_evidence_file_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'traffic_fines_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.evidenceFileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'traffic_fines_evidence_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'traffic_fines_lesson_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.recoveryInvoiceLineId],
+      foreignColumns: [invoiceLinesInApp.tenantId, invoiceLinesInApp.id],
+      name: 'traffic_fines_recovery_invoice_line_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'traffic_fines_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'traffic_fines_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.usageLogId],
+      foreignColumns: [vehicleUsageLogsInApp.tenantId, vehicleUsageLogsInApp.id],
+      name: 'traffic_fines_usage_log_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'traffic_fines_vehicle_id_fkey',
     }),
     unique('traffic_fines_challan_number_key').on(table.tenantId, table.challanNumber),
     unique('traffic_fines_tenant_id_id_key').on(table.tenantId, table.id),
@@ -1981,19 +2080,19 @@ export const learnerAddressesInApp = app.table(
       )
       .where(sql`is_default_pickup`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'learner_addresses_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'learner_addresses_learner_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'learner_addresses_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'learner_addresses_learner_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'learner_addresses_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -2041,24 +2140,24 @@ export const guardiansInApp = app.table(
       )
       .where(sql`(deleted_at IS NULL)`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'guardians_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [usersInApp.id],
-      name: 'guardians_user_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'guardians_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'guardians_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'guardians_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [usersInApp.id],
+      name: 'guardians_user_id_fkey',
     }),
     unique('guardians_user_id_key').on(table.tenantId, table.userId),
     unique('guardians_tenant_id_id_key').on(table.tenantId, table.id),
@@ -2112,34 +2211,34 @@ export const learnerDocumentsInApp = app.table(
       table.verifiedBy.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'learner_documents_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'learner_documents_learner_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.fileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'learner_documents_file_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.verifiedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'learner_documents_verified_by_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'learner_documents_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.fileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'learner_documents_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'learner_documents_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'learner_documents_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'learner_documents_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.verifiedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'learner_documents_verified_by_fkey',
     }),
     unique('learner_documents_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -2193,14 +2292,14 @@ export const coursesInApp = app.table(
   },
   (table) => [
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'courses_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'courses_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'courses_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -2216,19 +2315,19 @@ export const coursesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('courses_vehicle_type_check', sql`vehicle_type <> 'simulator'::vehicle_type`),
-    check('courses_price_paise_check', sql`price_paise >= 0`),
+    check(
+      'courses_check',
+      sql`(pricing_model = 'per_session'::course_pricing_model) OR (extra_lesson_price_paise IS NOT NULL)`,
+    ),
     check('courses_extra_lesson_price_paise_check', sql`extra_lesson_price_paise >= 0`),
     check(
       'courses_lesson_duration_minutes_check',
       sql`lesson_duration_minutes = ANY (ARRAY[30, 45, 60, 90])`,
     ),
-    check('courses_validity_days_check', sql`validity_days > 0`),
     check('courses_min_age_years_check', sql`(min_age_years >= 16) AND (min_age_years <= 21)`),
-    check(
-      'courses_check',
-      sql`(pricing_model = 'per_session'::course_pricing_model) OR (extra_lesson_price_paise IS NOT NULL)`,
-    ),
+    check('courses_price_paise_check', sql`price_paise >= 0`),
+    check('courses_validity_days_check', sql`validity_days > 0`),
+    check('courses_vehicle_type_check', sql`vehicle_type <> 'simulator'::vehicle_type`),
   ],
 );
 
@@ -2255,19 +2354,19 @@ export const coursePriceHistoryInApp = app.table(
       table.changedBy.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'course_price_history_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.courseId],
-      foreignColumns: [coursesInApp.id, coursesInApp.tenantId],
-      name: 'course_price_history_course_id_fkey',
-    }),
-    foreignKey({
       columns: [table.changedBy],
       foreignColumns: [usersInApp.id],
       name: 'course_price_history_changed_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.courseId],
+      foreignColumns: [coursesInApp.tenantId, coursesInApp.id],
+      name: 'course_price_history_course_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'course_price_history_tenant_id_fkey',
     }),
     unique('course_price_history_course_id_effective_from_key').on(
       table.tenantId,
@@ -2282,11 +2381,11 @@ export const coursePriceHistoryInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('course_price_history_price_paise_check', sql`price_paise >= 0`),
     check(
       'course_price_history_extra_lesson_price_paise_check',
       sql`extra_lesson_price_paise >= 0`,
     ),
+    check('course_price_history_price_paise_check', sql`price_paise >= 0`),
   ],
 );
 
@@ -2302,15 +2401,15 @@ export const enrollmentEntitlementsInApp = app.table(
   },
   (table) => [
     foreignKey({
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
+      name: 'enrollment_entitlements_enrollment_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'enrollment_entitlements_tenant_id_fkey',
     }),
-    foreignKey({
-      columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
-      name: 'enrollment_entitlements_enrollment_id_fkey',
-    }).onDelete('cascade'),
     unique('enrollment_entitlements_enrollment_id_component_type_key').on(
       table.tenantId,
       table.enrollmentId,
@@ -2369,34 +2468,34 @@ export const enrollmentAgreementsInApp = app.table(
       table.signedPdfFileId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'enrollment_agreements_tenant_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'enrollment_agreements_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
       name: 'enrollment_agreements_enrollment_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.guardianId],
-      foreignColumns: [guardiansInApp.id, guardiansInApp.tenantId],
+      foreignColumns: [guardiansInApp.tenantId, guardiansInApp.id],
       name: 'enrollment_agreements_guardian_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.signatureFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
       name: 'enrollment_agreements_signature_file_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.signedPdfFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
       name: 'enrollment_agreements_signed_pdf_file_id_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'enrollment_agreements_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'enrollment_agreements_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -2452,24 +2551,24 @@ export const enrollmentInstallmentsInApp = app.table(
       table.invoiceId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'enrollment_installments_tenant_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'enrollment_installments_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
       name: 'enrollment_installments_enrollment_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
       columns: [table.tenantId, table.invoiceId],
-      foreignColumns: [invoicesInApp.id, invoicesInApp.tenantId],
+      foreignColumns: [invoicesInApp.tenantId, invoicesInApp.id],
       name: 'enrollment_installments_invoice_id_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'enrollment_installments_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'enrollment_installments_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -2489,12 +2588,12 @@ export const enrollmentInstallmentsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('enrollment_installments_sequence_no_check', sql`sequence_no > 0`),
     check('enrollment_installments_amount_paise_check', sql`amount_paise > 0`),
     check(
       'enrollment_installments_check',
       sql`(due_trigger <> 'fixed_date'::installment_trigger) OR (due_date IS NOT NULL)`,
     ),
+    check('enrollment_installments_sequence_no_check', sql`sequence_no > 0`),
   ],
 );
 
@@ -2590,46 +2689,6 @@ export const lessonsInApp = app.table(
       table.startsAt.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'lessons_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'lessons_learner_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
-      name: 'lessons_enrollment_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.enquiryId],
-      foreignColumns: [enquiriesInApp.id, enquiriesInApp.tenantId],
-      name: 'lessons_enquiry_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.rtoTestId],
-      foreignColumns: [rtoTestsInApp.id, rtoTestsInApp.tenantId],
-      name: 'lessons_rto_test_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'lessons_instructor_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'lessons_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.pickupAddressId],
-      foreignColumns: [learnerAddressesInApp.id, learnerAddressesInApp.tenantId],
-      name: 'lessons_pickup_address_id_fkey',
-    }),
-    foreignKey({
       columns: [table.bookedBy],
       foreignColumns: [usersInApp.id],
       name: 'lessons_booked_by_fkey',
@@ -2645,9 +2704,49 @@ export const lessonsInApp = app.table(
       name: 'lessons_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.enquiryId],
+      foreignColumns: [enquiriesInApp.tenantId, enquiriesInApp.id],
+      name: 'lessons_enquiry_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
+      name: 'lessons_enrollment_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.instructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'lessons_instructor_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'lessons_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.pickupAddressId],
+      foreignColumns: [learnerAddressesInApp.tenantId, learnerAddressesInApp.id],
+      name: 'lessons_pickup_address_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.rtoTestId],
+      foreignColumns: [rtoTestsInApp.tenantId, rtoTestsInApp.id],
+      name: 'lessons_rto_test_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'lessons_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'lessons_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'lessons_vehicle_id_fkey',
     }),
     unique('lessons_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -2657,9 +2756,6 @@ export const lessonsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('lessons_check3', sql`(NOT pickup_required) OR (pickup_address_id IS NOT NULL)`),
-    check('lessons_unit_price_paise_check', sql`unit_price_paise >= 0`),
-    check('lessons_start_odometer_km_check', sql`start_odometer_km >= 0`),
     check(
       'lessons_check',
       sql`(ends_at > starts_at) AND ((ends_at - starts_at) <= '03:00:00'::interval)`,
@@ -2669,6 +2765,7 @@ export const lessonsInApp = app.table(
       'lessons_check2',
       sql`(lesson_type = 'test_day'::lesson_type) = (rto_test_id IS NOT NULL)`,
     ),
+    check('lessons_check3', sql`(NOT pickup_required) OR (pickup_address_id IS NOT NULL)`),
     check(
       'lessons_check4',
       sql`(status = ANY (ARRAY['cancelled'::lesson_status, 'late_cancelled'::lesson_status])) = ((cancelled_at IS NOT NULL) AND (cancellation_actor IS NOT NULL))`,
@@ -2689,6 +2786,8 @@ export const lessonsInApp = app.table(
       'lessons_check8',
       sql`(end_odometer_km IS NULL) OR (end_odometer_km >= start_odometer_km)`,
     ),
+    check('lessons_start_odometer_km_check', sql`start_odometer_km >= 0`),
+    check('lessons_unit_price_paise_check', sql`unit_price_paise >= 0`),
   ],
 );
 
@@ -2774,49 +2873,49 @@ export const enrollmentsInApp = app.table(
       table.trialLessonId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'enrollments_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'enrollments_learner_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.courseId],
-      foreignColumns: [coursesInApp.id, coursesInApp.tenantId],
+      foreignColumns: [coursesInApp.tenantId, coursesInApp.id],
       name: 'enrollments_course_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.sourceEnquiryId],
-      foreignColumns: [enquiriesInApp.id, enquiriesInApp.tenantId],
-      name: 'enrollments_source_enquiry_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.trialLessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'enrollments_trial_lesson_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.primaryInstructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'enrollments_primary_instructor_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.primaryVehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'enrollments_primary_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.pickupAddressId],
-      foreignColumns: [learnerAddressesInApp.id, learnerAddressesInApp.tenantId],
-      name: 'enrollments_pickup_address_id_fkey',
     }),
     foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'enrollments_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'enrollments_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.pickupAddressId],
+      foreignColumns: [learnerAddressesInApp.tenantId, learnerAddressesInApp.id],
+      name: 'enrollments_pickup_address_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.primaryInstructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'enrollments_primary_instructor_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.primaryVehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'enrollments_primary_vehicle_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.sourceEnquiryId],
+      foreignColumns: [enquiriesInApp.tenantId, enquiriesInApp.id],
+      name: 'enrollments_source_enquiry_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'enrollments_tenant_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.trialLessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'enrollments_trial_lesson_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -2832,9 +2931,6 @@ export const enrollmentsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('enrollments_list_price_paise_check', sql`list_price_paise >= 0`),
-    check('enrollments_discount_paise_check', sql`discount_paise >= 0`),
-    check('enrollments_extra_lesson_price_paise_check', sql`extra_lesson_price_paise >= 0`),
     check('enrollments_check', sql`discount_paise <= list_price_paise`),
     check('enrollments_check1', sql`(discount_paise = 0) OR (discount_reason IS NOT NULL)`),
     check(
@@ -2846,6 +2942,9 @@ export const enrollmentsInApp = app.table(
       sql`(status = 'cancelled'::enrollment_status) = (cancelled_at IS NOT NULL)`,
     ),
     check('enrollments_code_present', sql`code IS NOT NULL`),
+    check('enrollments_discount_paise_check', sql`discount_paise >= 0`),
+    check('enrollments_extra_lesson_price_paise_check', sql`extra_lesson_price_paise >= 0`),
+    check('enrollments_list_price_paise_check', sql`list_price_paise >= 0`),
   ],
 );
 
@@ -2861,15 +2960,15 @@ export const courseComponentsInApp = app.table(
   },
   (table) => [
     foreignKey({
+      columns: [table.tenantId, table.courseId],
+      foreignColumns: [coursesInApp.tenantId, coursesInApp.id],
+      name: 'course_components_course_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'course_components_tenant_id_fkey',
     }),
-    foreignKey({
-      columns: [table.tenantId, table.courseId],
-      foreignColumns: [coursesInApp.id, coursesInApp.tenantId],
-      name: 'course_components_course_id_fkey',
-    }).onDelete('cascade'),
     unique('course_components_course_id_component_type_key').on(
       table.tenantId,
       table.courseId,
@@ -2883,8 +2982,8 @@ export const courseComponentsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('course_components_quantity_check', sql`quantity > 0`),
     check('course_components_duration_minutes_check', sql`duration_minutes > 0`),
+    check('course_components_quantity_check', sql`quantity > 0`),
   ],
 );
 
@@ -2945,49 +3044,49 @@ export const resourceReservationsInApp = app.table(
       table.vehicleServiceId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
+      columns: [table.tenantId, table.classSessionId],
+      foreignColumns: [classSessionsInApp.tenantId, classSessionsInApp.id],
+      name: 'resource_reservations_class_session_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId, table.instructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'resource_reservations_instructor_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.instructorLeaveId],
+      foreignColumns: [instructorLeavesInApp.tenantId, instructorLeavesInApp.id],
+      name: 'resource_reservations_instructor_leave_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'resource_reservations_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'resource_reservations_lesson_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'resource_reservations_tenant_id_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'resource_reservations_instructor_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
       name: 'resource_reservations_vehicle_id_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'resource_reservations_learner_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'resource_reservations_lesson_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.tenantId, table.classSessionId],
-      foreignColumns: [classSessionsInApp.id, classSessionsInApp.tenantId],
-      name: 'resource_reservations_class_session_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.tenantId, table.instructorLeaveId],
-      foreignColumns: [instructorLeavesInApp.id, instructorLeavesInApp.tenantId],
-      name: 'resource_reservations_instructor_leave_id_fkey',
+      columns: [table.tenantId, table.vehicleIncidentId],
+      foreignColumns: [vehicleIncidentsInApp.tenantId, vehicleIncidentsInApp.id],
+      name: 'resource_reservations_vehicle_incident_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
       columns: [table.tenantId, table.vehicleServiceId],
-      foreignColumns: [vehicleServiceRecordsInApp.id, vehicleServiceRecordsInApp.tenantId],
+      foreignColumns: [vehicleServiceRecordsInApp.tenantId, vehicleServiceRecordsInApp.id],
       name: 'resource_reservations_vehicle_service_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleIncidentId],
-      foreignColumns: [vehicleIncidentsInApp.id, vehicleIncidentsInApp.tenantId],
-      name: 'resource_reservations_vehicle_incident_id_fkey',
     }).onDelete('cascade'),
     unique('resource_reservations_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -3026,12 +3125,12 @@ export const resourceReservationsInApp = app.table(
       sql`(source = 'vehicle_incident'::reservation_source) = (vehicle_incident_id IS NOT NULL)`,
     ),
     check(
-      'resource_reservations_during_check',
-      sql`(NOT isempty(during)) AND (NOT lower_inf(during))`,
-    ),
-    check(
       'resource_reservations_check7',
       sql`(NOT upper_inf(during)) OR (source = ANY (ARRAY['instructor_leave'::reservation_source, 'vehicle_service'::reservation_source, 'vehicle_incident'::reservation_source]))`,
+    ),
+    check(
+      'resource_reservations_during_check',
+      sql`(NOT isempty(during)) AND (NOT lower_inf(during))`,
     ),
   ],
 );
@@ -3062,19 +3161,19 @@ export const lessonEventsInApp = app.table(
       table.createdAt.asc().nullsLast().op('timestamptz_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'lesson_events_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'lesson_events_lesson_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
       columns: [table.actorUserId],
       foreignColumns: [usersInApp.id],
       name: 'lesson_events_actor_user_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'lesson_events_lesson_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'lesson_events_tenant_id_fkey',
     }),
     unique('lesson_events_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -3115,19 +3214,19 @@ export const classSessionsInApp = app.table(
       table.instructorId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'class_sessions_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'class_sessions_instructor_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'class_sessions_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.instructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'class_sessions_instructor_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'class_sessions_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -3142,8 +3241,8 @@ export const classSessionsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('class_sessions_check', sql`ends_at > starts_at`),
     check('class_sessions_capacity_check', sql`(capacity >= 1) AND (capacity <= 60)`),
+    check('class_sessions_check', sql`ends_at > starts_at`),
   ],
 );
 
@@ -3179,29 +3278,29 @@ export const disruptionsInApp = app.table(
       table.vehicleIncidentId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'disruptions_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.instructorLeaveId],
-      foreignColumns: [instructorLeavesInApp.id, instructorLeavesInApp.tenantId],
-      name: 'disruptions_instructor_leave_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleIncidentId],
-      foreignColumns: [vehicleIncidentsInApp.id, vehicleIncidentsInApp.tenantId],
-      name: 'disruptions_vehicle_incident_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'disruptions_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.instructorLeaveId],
+      foreignColumns: [instructorLeavesInApp.tenantId, instructorLeavesInApp.id],
+      name: 'disruptions_instructor_leave_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'disruptions_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'disruptions_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleIncidentId],
+      foreignColumns: [vehicleIncidentsInApp.tenantId, vehicleIncidentsInApp.id],
+      name: 'disruptions_vehicle_incident_id_fkey',
     }),
     unique('disruptions_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -3236,13 +3335,14 @@ export const skillsInApp = app.table(
       name: 'skills_tenant_id_fkey',
     }),
     unique('skills_code_key').on(table.code),
-    pgPolicy('library_read', {
+    pgPolicy('library_write', {
       as: 'permissive',
-      for: 'select',
+      for: 'all',
       to: ['public'],
-      using: sql`((tenant_id IS NULL) OR (tenant_id = current_tenant_id()))`,
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    pgPolicy('library_write', { as: 'permissive', for: 'all', to: ['public'] }),
+    pgPolicy('library_read', { as: 'permissive', for: 'select', to: ['public'] }),
   ],
 );
 
@@ -3278,24 +3378,24 @@ export const lessonReportsInApp = app.table(
       table.instructorId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'lesson_reports_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'lesson_reports_lesson_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'lesson_reports_instructor_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'lesson_reports_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.instructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'lesson_reports_instructor_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'lesson_reports_lesson_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'lesson_reports_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -3313,12 +3413,12 @@ export const lessonReportsInApp = app.table(
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
     check(
-      'lesson_reports_overall_rating_check',
-      sql`(overall_rating >= 1) AND (overall_rating <= 5)`,
-    ),
-    check(
       'lesson_reports_learner_confidence_check',
       sql`(learner_confidence >= 1) AND (learner_confidence <= 5)`,
+    ),
+    check(
+      'lesson_reports_overall_rating_check',
+      sql`(overall_rating >= 1) AND (overall_rating <= 5)`,
     ),
   ],
 );
@@ -3350,9 +3450,9 @@ export const questionsInApp = app.table(
       table.imageFileId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'questions_tenant_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'questions_created_by_fkey',
     }),
     foreignKey({
       columns: [table.imageFileId],
@@ -3360,22 +3460,23 @@ export const questionsInApp = app.table(
       name: 'questions_image_file_id_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'questions_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'questions_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'questions_updated_by_fkey',
     }),
-    pgPolicy('library_read', {
+    pgPolicy('library_write', {
       as: 'permissive',
-      for: 'select',
+      for: 'all',
       to: ['public'],
-      using: sql`((tenant_id IS NULL) OR (tenant_id = current_tenant_id()))`,
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    pgPolicy('library_write', { as: 'permissive', for: 'all', to: ['public'] }),
+    pgPolicy('library_read', { as: 'permissive', for: 'select', to: ['public'] }),
     check('questions_difficulty_check', sql`(difficulty >= 1) AND (difficulty <= 3)`),
   ],
 );
@@ -3395,22 +3496,23 @@ export const questionOptionsInApp = app.table(
       .using('btree', table.questionId.asc().nullsLast().op('uuid_ops'))
       .where(sql`is_correct`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'question_options_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.questionId],
       foreignColumns: [questionsInApp.id],
       name: 'question_options_question_id_fkey',
     }).onDelete('cascade'),
-    pgPolicy('library_read', {
-      as: 'permissive',
-      for: 'select',
-      to: ['public'],
-      using: sql`((tenant_id IS NULL) OR (tenant_id = current_tenant_id()))`,
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'question_options_tenant_id_fkey',
     }),
-    pgPolicy('library_write', { as: 'permissive', for: 'all', to: ['public'] }),
+    pgPolicy('library_write', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    pgPolicy('library_read', { as: 'permissive', for: 'select', to: ['public'] }),
   ],
 );
 
@@ -3440,14 +3542,14 @@ export const practiceAttemptsInApp = app.table(
       table.startedAt.desc().nullsFirst().op('uuid_ops'),
     ),
     foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'practice_attempts_learner_id_fkey',
+    }),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'practice_attempts_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'practice_attempts_learner_id_fkey',
     }),
     unique('practice_attempts_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -3457,7 +3559,6 @@ export const practiceAttemptsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('practice_attempts_question_count_check', sql`question_count > 0`),
     check('practice_attempts_check', sql`(pass_mark >= 1) AND (pass_mark <= question_count)`),
     check('practice_attempts_check1', sql`(score >= 0) AND (score <= question_count)`),
     check(
@@ -3468,6 +3569,7 @@ export const practiceAttemptsInApp = app.table(
       'practice_attempts_check3',
       sql`(status = 'submitted'::practice_attempt_status) = ((submitted_at IS NOT NULL) AND (score IS NOT NULL))`,
     ),
+    check('practice_attempts_question_count_check', sql`question_count > 0`),
   ],
 );
 
@@ -3506,24 +3608,24 @@ export const licencesInApp = app.table(
       table.learnerId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'licences_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'licences_learner_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.fileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'licences_file_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'licences_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.fileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'licences_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'licences_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'licences_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -3539,8 +3641,8 @@ export const licencesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('licences_classes_check', sql`cardinality(classes) > 0`),
     check('licences_check', sql`expires_on > issued_on`),
+    check('licences_classes_check', sql`cardinality(classes) > 0`),
   ],
 );
 
@@ -3601,31 +3703,6 @@ export const licenceJourneysInApp = app.table(
       table.stage.asc().nullsLast().op('enum_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'licence_journeys_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'licence_journeys_learner_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
-      name: 'licence_journeys_enrollment_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerLicenceId],
-      foreignColumns: [licencesInApp.id, licencesInApp.tenantId],
-      name: 'licence_journeys_learner_licence_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.drivingLicenceId],
-      foreignColumns: [licencesInApp.id, licencesInApp.tenantId],
-      name: 'licence_journeys_driving_licence_id_fkey',
-    }),
-    foreignKey({
       columns: [table.assignedStaffId],
       foreignColumns: [usersInApp.id],
       name: 'licence_journeys_assigned_staff_id_fkey',
@@ -3634,6 +3711,31 @@ export const licenceJourneysInApp = app.table(
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'licence_journeys_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.drivingLicenceId],
+      foreignColumns: [licencesInApp.tenantId, licencesInApp.id],
+      name: 'licence_journeys_driving_licence_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
+      name: 'licence_journeys_enrollment_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'licence_journeys_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerLicenceId],
+      foreignColumns: [licencesInApp.tenantId, licencesInApp.id],
+      name: 'licence_journeys_learner_licence_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'licence_journeys_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -3683,19 +3785,19 @@ export const licenceJourneyEventsInApp = app.table(
       table.journeyId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'licence_journey_events_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.journeyId],
-      foreignColumns: [licenceJourneysInApp.id, licenceJourneysInApp.tenantId],
-      name: 'licence_journey_events_journey_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
       columns: [table.changedBy],
       foreignColumns: [usersInApp.id],
       name: 'licence_journey_events_changed_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.journeyId],
+      foreignColumns: [licenceJourneysInApp.tenantId, licenceJourneysInApp.id],
+      name: 'licence_journey_events_journey_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'licence_journey_events_tenant_id_fkey',
     }),
     unique('licence_journey_events_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -3741,29 +3843,29 @@ export const rtoTestsInApp = app.table(
       table.vehicleId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'rto_tests_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.journeyId],
-      foreignColumns: [licenceJourneysInApp.id, licenceJourneysInApp.tenantId],
-      name: 'rto_tests_journey_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'rto_tests_vehicle_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'rto_tests_created_by_fkey',
     }),
     foreignKey({
+      columns: [table.tenantId, table.journeyId],
+      foreignColumns: [licenceJourneysInApp.tenantId, licenceJourneysInApp.id],
+      name: 'rto_tests_journey_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'rto_tests_tenant_id_fkey',
+    }),
+    foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'rto_tests_updated_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.vehicleId],
+      foreignColumns: [vehiclesInApp.tenantId, vehiclesInApp.id],
+      name: 'rto_tests_vehicle_id_fkey',
     }),
     unique('rto_tests_journey_id_test_type_attempt_number_key').on(
       table.tenantId,
@@ -3868,24 +3970,14 @@ export const invoicesInApp = app.table(
       table.pdfFileId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'invoices_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'invoices_learner_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'invoices_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
       name: 'invoices_enrollment_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.pdfFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'invoices_pdf_file_id_fkey',
     }),
     foreignKey({
       columns: [table.issuedBy],
@@ -3893,9 +3985,19 @@ export const invoicesInApp = app.table(
       name: 'invoices_issued_by_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'invoices_created_by_fkey',
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'invoices_learner_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.pdfFileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'invoices_pdf_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'invoices_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -3911,17 +4013,8 @@ export const invoicesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('invoices_sgst_paise_check', sql`sgst_paise >= 0`),
-    check('invoices_taxable_value_paise_check', sql`taxable_value_paise >= 0`),
-    check('invoices_cgst_paise_check', sql`cgst_paise >= 0`),
-    check('invoices_igst_paise_check', sql`igst_paise >= 0`),
-    check('invoices_non_taxable_paise_check', sql`non_taxable_paise >= 0`),
-    check(
-      'invoices_round_off_paise_check',
-      sql`(round_off_paise >= '-99'::integer) AND (round_off_paise <= 99)`,
-    ),
-    check('invoices_total_paise_check', sql`total_paise >= 0`),
     check('invoices_amount_paid_paise_check', sql`amount_paid_paise >= 0`),
+    check('invoices_cgst_paise_check', sql`cgst_paise >= 0`),
     check(
       'invoices_check',
       sql`total_paise = (((((taxable_value_paise + cgst_paise) + sgst_paise) + igst_paise) + non_taxable_paise) + round_off_paise)`,
@@ -3933,6 +4026,260 @@ export const invoicesInApp = app.table(
     ),
     check('invoices_check3', sql`(status = 'void'::invoice_status) = (voided_at IS NOT NULL)`),
     check('invoices_check4', sql`(igst_paise = 0) OR ((cgst_paise = 0) AND (sgst_paise = 0))`),
+    check('invoices_igst_paise_check', sql`igst_paise >= 0`),
+    check('invoices_non_taxable_paise_check', sql`non_taxable_paise >= 0`),
+    check(
+      'invoices_round_off_paise_check',
+      sql`(round_off_paise >= '-99'::integer) AND (round_off_paise <= 99)`,
+    ),
+    check('invoices_sgst_paise_check', sql`sgst_paise >= 0`),
+    check('invoices_taxable_value_paise_check', sql`taxable_value_paise >= 0`),
+    check('invoices_total_paise_check', sql`total_paise >= 0`),
+  ],
+);
+
+export const paymentAllocationsInApp = app.table(
+  'payment_allocations',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    paymentId: uuid('payment_id').notNull(),
+    invoiceId: uuid('invoice_id').notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    createdBy: uuid('created_by'),
+  },
+  (table) => [
+    index('payment_allocations_invoice_id_fk_idx').using(
+      'btree',
+      table.invoiceId.asc().nullsLast().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'payment_allocations_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.invoiceId],
+      foreignColumns: [invoicesInApp.tenantId, invoicesInApp.id],
+      name: 'payment_allocations_invoice_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.paymentId],
+      foreignColumns: [paymentsInApp.tenantId, paymentsInApp.id],
+      name: 'payment_allocations_payment_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'payment_allocations_tenant_id_fkey',
+    }),
+    unique('payment_allocations_payment_id_invoice_id_key').on(
+      table.tenantId,
+      table.paymentId,
+      table.invoiceId,
+    ),
+    unique('payment_allocations_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('payment_allocations_amount_paise_check', sql`amount_paise > 0`),
+  ],
+);
+
+export const creditNotesInApp = app.table(
+  'credit_notes',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    creditNoteNumber: varchar('credit_note_number', { length: 30 }).notNull(),
+    invoiceId: uuid('invoice_id').notNull(),
+    reason: text().notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    taxableValuePaise: bigint('taxable_value_paise', { mode: 'number' }).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    cgstPaise: bigint('cgst_paise', { mode: 'number' }).default(0).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    sgstPaise: bigint('sgst_paise', { mode: 'number' }).default(0).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    igstPaise: bigint('igst_paise', { mode: 'number' }).default(0).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    nonTaxablePaise: bigint('non_taxable_paise', { mode: 'number' }).default(0).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    issuedBy: uuid('issued_by'),
+    pdfFileId: uuid('pdf_file_id'),
+  },
+  (table) => [
+    index('credit_notes_invoice_id_fk_idx').using(
+      'btree',
+      table.invoiceId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('credit_notes_issued_by_fk_idx').using(
+      'btree',
+      table.issuedBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('credit_notes_pdf_file_id_fk_idx').using(
+      'btree',
+      table.pdfFileId.asc().nullsLast().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.tenantId, table.invoiceId],
+      foreignColumns: [invoicesInApp.tenantId, invoicesInApp.id],
+      name: 'credit_notes_invoice_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.issuedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'credit_notes_issued_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.pdfFileId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
+      name: 'credit_notes_pdf_file_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'credit_notes_tenant_id_fkey',
+    }),
+    unique('credit_notes_credit_note_number_key').on(table.tenantId, table.creditNoteNumber),
+    unique('credit_notes_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('credit_notes_taxable_value_paise_check', sql`taxable_value_paise >= 0`),
+    check('credit_notes_total_paise_check', sql`total_paise > 0`),
+  ],
+);
+
+export const refundsInApp = app.table(
+  'refunds',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    paymentId: uuid('payment_id').notNull(),
+    creditNoteId: uuid('credit_note_id'),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+    method: paymentMethodInApp().notNull(),
+    reference: varchar({ length: 80 }),
+    reason: text().notNull(),
+    refundedAt: timestamp('refunded_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    processedBy: uuid('processed_by'),
+  },
+  (table) => [
+    index('refunds_credit_note_id_fk_idx').using(
+      'btree',
+      table.creditNoteId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('refunds_payment_id_fk_idx').using(
+      'btree',
+      table.paymentId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('refunds_processed_by_fk_idx').using(
+      'btree',
+      table.processedBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.tenantId, table.creditNoteId],
+      foreignColumns: [creditNotesInApp.tenantId, creditNotesInApp.id],
+      name: 'refunds_credit_note_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.paymentId],
+      foreignColumns: [paymentsInApp.tenantId, paymentsInApp.id],
+      name: 'refunds_payment_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.processedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'refunds_processed_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'refunds_tenant_id_fkey',
+    }),
+    unique('refunds_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('refunds_amount_paise_check', sql`amount_paise > 0`),
+  ],
+);
+
+export const payrollPeriodsInApp = app.table(
+  'payroll_periods',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    periodStart: date('period_start').notNull(),
+    periodEnd: date('period_end').notNull(),
+    status: payrollPeriodStatusInApp().default('draft').notNull(),
+    finalizedAt: timestamp('finalized_at', { withTimezone: true, mode: 'string' }),
+    finalizedBy: uuid('finalized_by'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (table) => [
+    index('payroll_periods_finalized_by_fk_idx').using(
+      'btree',
+      table.finalizedBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'payroll_periods_created_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.finalizedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'payroll_periods_finalized_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'payroll_periods_tenant_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.updatedBy],
+      foreignColumns: [usersInApp.id],
+      name: 'payroll_periods_updated_by_fkey',
+    }),
+    unique('payroll_periods_tenant_id_id_key').on(table.tenantId, table.id),
+    pgPolicy('tenant_isolation', {
+      as: 'permissive',
+      for: 'all',
+      to: ['public'],
+      using: sql`(tenant_id = current_tenant_id())`,
+      withCheck: sql`(tenant_id = current_tenant_id())`,
+    }),
+    check('payroll_periods_check', sql`period_end >= period_start`),
   ],
 );
 
@@ -3993,33 +4340,33 @@ export const invoiceLinesInApp = app.table(
       table.trafficFineId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
+      name: 'invoice_lines_enrollment_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.invoiceId],
+      foreignColumns: [invoicesInApp.tenantId, invoicesInApp.id],
+      name: 'invoice_lines_invoice_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
+      name: 'invoice_lines_lesson_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.licenceJourneyId],
+      foreignColumns: [licenceJourneysInApp.tenantId, licenceJourneysInApp.id],
+      name: 'invoice_lines_licence_journey_id_fkey',
+    }),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'invoice_lines_tenant_id_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.invoiceId],
-      foreignColumns: [invoicesInApp.id, invoicesInApp.tenantId],
-      name: 'invoice_lines_invoice_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
-      name: 'invoice_lines_enrollment_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'invoice_lines_lesson_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.licenceJourneyId],
-      foreignColumns: [licenceJourneysInApp.id, licenceJourneysInApp.tenantId],
-      name: 'invoice_lines_licence_journey_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.trafficFineId],
-      foreignColumns: [trafficFinesInApp.id, trafficFinesInApp.tenantId],
+      foreignColumns: [trafficFinesInApp.tenantId, trafficFinesInApp.id],
       name: 'invoice_lines_traffic_fine_id_fkey',
     }),
     unique('invoice_lines_tenant_id_id_key').on(table.tenantId, table.id),
@@ -4030,15 +4377,6 @@ export const invoiceLinesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('invoice_lines_quantity_check', sql`quantity > (0)::numeric`),
-    check('invoice_lines_unit_price_paise_check', sql`unit_price_paise >= 0`),
-    check('invoice_lines_discount_paise_check', sql`discount_paise >= 0`),
-    check(
-      'invoice_lines_gst_rate_bps_check',
-      sql`gst_rate_bps = ANY (ARRAY[0, 500, 1200, 1800, 2800])`,
-    ),
-    check('invoice_lines_taxable_value_paise_check', sql`taxable_value_paise >= 0`),
-    check('invoice_lines_line_total_paise_check', sql`line_total_paise >= 0`),
     check(
       'invoice_lines_check',
       sql`(tax_treatment = 'taxable'::tax_treatment) OR ((gst_rate_bps = 0) AND (cgst_paise = 0) AND (sgst_paise = 0) AND (igst_paise = 0))`,
@@ -4051,6 +4389,15 @@ export const invoiceLinesInApp = app.table(
       'invoice_lines_check2',
       sql`line_total_paise = (((taxable_value_paise + cgst_paise) + sgst_paise) + igst_paise)`,
     ),
+    check('invoice_lines_discount_paise_check', sql`discount_paise >= 0`),
+    check(
+      'invoice_lines_gst_rate_bps_check',
+      sql`gst_rate_bps = ANY (ARRAY[0, 500, 1200, 1800, 2800])`,
+    ),
+    check('invoice_lines_line_total_paise_check', sql`line_total_paise >= 0`),
+    check('invoice_lines_quantity_check', sql`quantity > (0)::numeric`),
+    check('invoice_lines_taxable_value_paise_check', sql`taxable_value_paise >= 0`),
+    check('invoice_lines_unit_price_paise_check', sql`unit_price_paise >= 0`),
   ],
 );
 
@@ -4105,18 +4452,18 @@ export const paymentsInApp = app.table(
       table.receivedAt.asc().nullsLast().op('timestamptz_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'payments_tenant_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'payments_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
       name: 'payments_learner_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.payerGuardianId],
-      foreignColumns: [guardiansInApp.id, guardiansInApp.tenantId],
+      foreignColumns: [guardiansInApp.tenantId, guardiansInApp.id],
       name: 'payments_payer_guardian_id_fkey',
     }),
     foreignKey({
@@ -4125,9 +4472,9 @@ export const paymentsInApp = app.table(
       name: 'payments_received_by_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'payments_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'payments_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -4146,257 +4493,12 @@ export const paymentsInApp = app.table(
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
     check('payments_amount_paise_check', sql`amount_paise > 0`),
-    check('payments_refunded_paise_check', sql`refunded_paise >= 0`),
     check('payments_check', sql`refunded_paise <= amount_paise`),
     check(
       'payments_check1',
       sql`(method <> 'upi'::payment_method) OR (status <> 'completed'::payment_status) OR (reference IS NOT NULL)`,
     ),
-  ],
-);
-
-export const paymentAllocationsInApp = app.table(
-  'payment_allocations',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    paymentId: uuid('payment_id').notNull(),
-    invoiceId: uuid('invoice_id').notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    createdBy: uuid('created_by'),
-  },
-  (table) => [
-    index('payment_allocations_invoice_id_fk_idx').using(
-      'btree',
-      table.invoiceId.asc().nullsLast().op('uuid_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'payment_allocations_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.paymentId],
-      foreignColumns: [paymentsInApp.id, paymentsInApp.tenantId],
-      name: 'payment_allocations_payment_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.invoiceId],
-      foreignColumns: [invoicesInApp.id, invoicesInApp.tenantId],
-      name: 'payment_allocations_invoice_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'payment_allocations_created_by_fkey',
-    }),
-    unique('payment_allocations_payment_id_invoice_id_key').on(
-      table.tenantId,
-      table.paymentId,
-      table.invoiceId,
-    ),
-    unique('payment_allocations_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('payment_allocations_amount_paise_check', sql`amount_paise > 0`),
-  ],
-);
-
-export const creditNotesInApp = app.table(
-  'credit_notes',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    creditNoteNumber: varchar('credit_note_number', { length: 30 }).notNull(),
-    invoiceId: uuid('invoice_id').notNull(),
-    reason: text().notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    taxableValuePaise: bigint('taxable_value_paise', { mode: 'number' }).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    cgstPaise: bigint('cgst_paise', { mode: 'number' }).default(0).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    sgstPaise: bigint('sgst_paise', { mode: 'number' }).default(0).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    igstPaise: bigint('igst_paise', { mode: 'number' }).default(0).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    nonTaxablePaise: bigint('non_taxable_paise', { mode: 'number' }).default(0).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
-    issuedAt: timestamp('issued_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    issuedBy: uuid('issued_by'),
-    pdfFileId: uuid('pdf_file_id'),
-  },
-  (table) => [
-    index('credit_notes_invoice_id_fk_idx').using(
-      'btree',
-      table.invoiceId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('credit_notes_issued_by_fk_idx').using(
-      'btree',
-      table.issuedBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('credit_notes_pdf_file_id_fk_idx').using(
-      'btree',
-      table.pdfFileId.asc().nullsLast().op('uuid_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'credit_notes_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.invoiceId],
-      foreignColumns: [invoicesInApp.id, invoicesInApp.tenantId],
-      name: 'credit_notes_invoice_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.issuedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'credit_notes_issued_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.pdfFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
-      name: 'credit_notes_pdf_file_id_fkey',
-    }),
-    unique('credit_notes_credit_note_number_key').on(table.tenantId, table.creditNoteNumber),
-    unique('credit_notes_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('credit_notes_taxable_value_paise_check', sql`taxable_value_paise >= 0`),
-    check('credit_notes_total_paise_check', sql`total_paise > 0`),
-  ],
-);
-
-export const refundsInApp = app.table(
-  'refunds',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    paymentId: uuid('payment_id').notNull(),
-    creditNoteId: uuid('credit_note_id'),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
-    method: paymentMethodInApp().notNull(),
-    reference: varchar({ length: 80 }),
-    reason: text().notNull(),
-    refundedAt: timestamp('refunded_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    processedBy: uuid('processed_by'),
-  },
-  (table) => [
-    index('refunds_credit_note_id_fk_idx').using(
-      'btree',
-      table.creditNoteId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('refunds_payment_id_fk_idx').using(
-      'btree',
-      table.paymentId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('refunds_processed_by_fk_idx').using(
-      'btree',
-      table.processedBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'refunds_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.paymentId],
-      foreignColumns: [paymentsInApp.id, paymentsInApp.tenantId],
-      name: 'refunds_payment_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.creditNoteId],
-      foreignColumns: [creditNotesInApp.id, creditNotesInApp.tenantId],
-      name: 'refunds_credit_note_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.processedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'refunds_processed_by_fkey',
-    }),
-    unique('refunds_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('refunds_amount_paise_check', sql`amount_paise > 0`),
-  ],
-);
-
-export const payrollPeriodsInApp = app.table(
-  'payroll_periods',
-  {
-    tenantId: uuid('tenant_id').notNull(),
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    periodStart: date('period_start').notNull(),
-    periodEnd: date('period_end').notNull(),
-    status: payrollPeriodStatusInApp().default('draft').notNull(),
-    finalizedAt: timestamp('finalized_at', { withTimezone: true, mode: 'string' }),
-    finalizedBy: uuid('finalized_by'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    createdBy: uuid('created_by'),
-    updatedBy: uuid('updated_by'),
-  },
-  (table) => [
-    index('payroll_periods_finalized_by_fk_idx').using(
-      'btree',
-      table.finalizedBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'payroll_periods_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.finalizedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'payroll_periods_finalized_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'payroll_periods_created_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.updatedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'payroll_periods_updated_by_fkey',
-    }),
-    unique('payroll_periods_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check('payroll_periods_check', sql`period_end >= period_start`),
+    check('payments_refunded_paise_check', sql`refunded_paise >= 0`),
   ],
 );
 
@@ -4438,29 +4540,29 @@ export const payrollEntriesInApp = app.table(
       table.payslipFileId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'payroll_entries_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.periodId],
-      foreignColumns: [payrollPeriodsInApp.id, payrollPeriodsInApp.tenantId],
-      name: 'payroll_entries_period_id_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [usersInApp.id],
+      name: 'payroll_entries_created_by_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
       name: 'payroll_entries_instructor_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.payslipFileId],
-      foreignColumns: [filesInApp.id, filesInApp.tenantId],
+      foreignColumns: [filesInApp.tenantId, filesInApp.id],
       name: 'payroll_entries_payslip_file_id_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'payroll_entries_created_by_fkey',
+      columns: [table.tenantId, table.periodId],
+      foreignColumns: [payrollPeriodsInApp.tenantId, payrollPeriodsInApp.id],
+      name: 'payroll_entries_period_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'payroll_entries_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
@@ -4520,24 +4622,24 @@ export const payrollEntryLinesInApp = app.table(
       )
       .where(sql`(lesson_id IS NOT NULL)`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'payroll_entry_lines_tenant_id_fkey',
+      columns: [table.tenantId, table.classSessionId],
+      foreignColumns: [classSessionsInApp.tenantId, classSessionsInApp.id],
+      name: 'payroll_entry_lines_class_session_id_fkey',
     }),
     foreignKey({
       columns: [table.tenantId, table.entryId],
-      foreignColumns: [payrollEntriesInApp.id, payrollEntriesInApp.tenantId],
+      foreignColumns: [payrollEntriesInApp.tenantId, payrollEntriesInApp.id],
       name: 'payroll_entry_lines_entry_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
       columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
       name: 'payroll_entry_lines_lesson_id_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.classSessionId],
-      foreignColumns: [classSessionsInApp.id, classSessionsInApp.tenantId],
-      name: 'payroll_entry_lines_class_session_id_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'payroll_entry_lines_tenant_id_fkey',
     }),
     unique('payroll_entry_lines_tenant_id_id_key').on(table.tenantId, table.id),
     pgPolicy('tenant_isolation', {
@@ -4547,8 +4649,6 @@ export const payrollEntryLinesInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('payroll_entry_lines_minutes_check', sql`minutes >= 0`),
-    check('payroll_entry_lines_rate_per_hour_paise_check', sql`rate_per_hour_paise >= 0`),
     check(
       'payroll_entry_lines_check',
       sql`(line_type <> 'lesson'::payroll_line_type) OR (lesson_id IS NOT NULL)`,
@@ -4557,6 +4657,8 @@ export const payrollEntryLinesInApp = app.table(
       'payroll_entry_lines_check1',
       sql`(line_type <> 'class_session'::payroll_line_type) OR (class_session_id IS NOT NULL)`,
     ),
+    check('payroll_entry_lines_minutes_check', sql`minutes >= 0`),
+    check('payroll_entry_lines_rate_per_hour_paise_check', sql`rate_per_hour_paise >= 0`),
   ],
 );
 
@@ -4683,22 +4785,22 @@ export const reviewsInApp = app.table(
       table.learnerId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
+      name: 'reviews_enrollment_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'reviews_learner_id_fkey',
+    }),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'reviews_tenant_id_fkey',
     }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'reviews_learner_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
-      name: 'reviews_enrollment_id_fkey',
-    }),
-    unique('reviews_enrollment_id_key').on(table.tenantId, table.enrollmentId),
     unique('reviews_tenant_id_id_key').on(table.tenantId, table.id),
+    unique('reviews_enrollment_id_key').on(table.tenantId, table.enrollmentId),
     pgPolicy('tenant_isolation', {
       as: 'permissive',
       for: 'all',
@@ -4706,8 +4808,8 @@ export const reviewsInApp = app.table(
       using: sql`(tenant_id = current_tenant_id())`,
       withCheck: sql`(tenant_id = current_tenant_id())`,
     }),
-    check('reviews_rating_check', sql`(rating >= 1) AND (rating <= 5)`),
     check('reviews_check', sql`(submitted_at IS NULL) = (rating IS NULL)`),
+    check('reviews_rating_check', sql`(rating >= 1) AND (rating <= 5)`),
   ],
 );
 
@@ -4776,14 +4878,14 @@ export const auditLogsInApp = app.table(
       table.createdAt.desc().nullsFirst().op('text_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'audit_logs_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.actorUserId],
       foreignColumns: [usersInApp.id],
       name: 'audit_logs_actor_user_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'audit_logs_tenant_id_fkey',
     }),
     pgPolicy('tenant_isolation', {
       as: 'permissive',
@@ -4806,45 +4908,15 @@ export const platformAdminsInApp = app.table(
   },
   (table) => [
     foreignKey({
-      columns: [table.userId],
-      foreignColumns: [usersInApp.id],
-      name: 'platform_admins_user_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
       name: 'platform_admins_created_by_fkey',
     }),
-  ],
-);
-
-export const plansInApp = app.table(
-  'plans',
-  {
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    code: varchar({ length: 30 }).notNull(),
-    name: text().notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    monthlyPricePaise: bigint('monthly_price_paise', { mode: 'number' }),
-    maxVehicles: integer('max_vehicles'),
-    maxInstructors: integer('max_instructors'),
-    maxActiveLearners: integer('max_active_learners'),
-    features: jsonb().default({}).notNull(),
-    isPublic: boolean('is_public').default(true).notNull(),
-    sortOrder: smallint('sort_order').default(0).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    unique('plans_code_key').on(table.code),
-    check('plans_monthly_price_paise_check', sql`monthly_price_paise >= 0`),
-    check('plans_max_vehicles_check', sql`max_vehicles > 0`),
-    check('plans_max_instructors_check', sql`max_instructors > 0`),
-    check('plans_max_active_learners_check', sql`max_active_learners > 0`),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [usersInApp.id],
+      name: 'platform_admins_user_id_fkey',
+    }),
   ],
 );
 
@@ -4877,14 +4949,14 @@ export const tenantsInApp = app.table(
     ),
     index('tenants_plan_id_fk_idx').using('btree', table.planId.asc().nullsLast().op('uuid_ops')),
     foreignKey({
-      columns: [table.planId],
-      foreignColumns: [plansInApp.id],
-      name: 'tenants_plan_id_fkey',
-    }),
-    foreignKey({
       columns: [table.createdByUserId],
       foreignColumns: [usersInApp.id],
       name: 'tenants_created_by_user_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.planId],
+      foreignColumns: [plansInApp.id],
+      name: 'tenants_plan_id_fkey',
     }),
     unique('tenants_slug_key').on(table.slug),
     pgPolicy('own_tenant', {
@@ -4893,11 +4965,6 @@ export const tenantsInApp = app.table(
       to: ['app_runtime'],
       using: sql`(id = current_tenant_id())`,
     }),
-    check(
-      'tenants_slug_check',
-      sql`((slug)::text ~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'::text) AND ((slug)::text <> ALL ((ARRAY['api'::character varying, 't'::character varying, 'platform'::character varying, 'admin'::character varying, 'auth'::character varying, 'login'::character varying, 'signup'::character varying, 'app'::character varying, 'www'::character varying, 'static'::character varying, 'assets'::character varying, 'docs'::character varying, 'health'::character varying, 'public'::character varying])::text[]))`,
-    ),
-    check('tenants_name_check', sql`(length(btrim(name)) >= 2) AND (length(btrim(name)) <= 120)`),
     check(
       'tenants_check',
       sql`(status <> 'suspended'::tenant_status) OR (suspended_at IS NOT NULL)`,
@@ -4910,113 +4977,49 @@ export const tenantsInApp = app.table(
       'tenants_check2',
       sql`(status <> 'trialing'::tenant_status) OR (trial_ends_at IS NOT NULL)`,
     ),
+    check('tenants_name_check', sql`(length(btrim(name)) >= 2) AND (length(btrim(name)) <= 120)`),
+    check(
+      'tenants_slug_check',
+      sql`((slug)::text ~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'::text) AND ((slug)::text <> ALL ((ARRAY['api'::character varying, 't'::character varying, 'platform'::character varying, 'admin'::character varying, 'auth'::character varying, 'login'::character varying, 'signup'::character varying, 'app'::character varying, 'www'::character varying, 'static'::character varying, 'assets'::character varying, 'docs'::character varying, 'health'::character varying, 'public'::character varying])::text[]))`,
+    ),
   ],
 );
 
-export const vehicleIncidentsInApp = app.table(
-  'vehicle_incidents',
+export const plansInApp = app.table(
+  'plans',
   {
-    tenantId: uuid('tenant_id').notNull(),
     id: uuid().defaultRandom().primaryKey().notNull(),
-    vehicleId: uuid('vehicle_id').notNull(),
-    incidentType: incidentTypeInApp('incident_type').notNull(),
-    severity: incidentSeverityInApp().default('medium').notNull(),
-    status: incidentStatusInApp().default('reported').notNull(),
-    reportedBy: uuid('reported_by').notNull(),
-    reportedAt: timestamp('reported_at', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    lessonId: uuid('lesson_id'),
-    locationText: text('location_text'),
-    latitude: numeric({ precision: 9, scale: 6 }),
-    longitude: numeric({ precision: 9, scale: 6 }),
-    description: text().notNull(),
-    expectedBackAt: timestamp('expected_back_at', { withTimezone: true, mode: 'string' }),
-    acknowledgedBy: uuid('acknowledged_by'),
-    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true, mode: 'string' }),
-    resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'string' }),
-    resolutionNotes: text('resolution_notes'),
+    code: varchar({ length: 30 }).notNull(),
+    name: text().notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    monthlyPricePaise: bigint('monthly_price_paise', { mode: 'number' }),
+    maxVehicles: integer('max_vehicles'),
+    maxInstructors: integer('max_instructors'),
+    maxActiveLearners: integer('max_active_learners'),
+    features: jsonb().default({}).notNull(),
+    isPublic: boolean('is_public').default(true).notNull(),
+    sortOrder: smallint('sort_order').default(0).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
-    createdBy: uuid('created_by'),
-    updatedBy: uuid('updated_by'),
   },
   (table) => [
-    index('vehicle_incidents_acknowledged_by_fk_idx').using(
-      'btree',
-      table.acknowledgedBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('vehicle_incidents_lesson_id_fk_idx').using(
-      'btree',
-      table.lessonId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('vehicle_incidents_reported_by_fk_idx').using(
-      'btree',
-      table.reportedBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('vehicle_incidents_vehicle_idx').using(
-      'btree',
-      table.vehicleId.asc().nullsLast().op('uuid_ops'),
-      table.reportedAt.desc().nullsFirst().op('uuid_ops'),
-    ),
-    foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'vehicle_incidents_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.vehicleId],
-      foreignColumns: [vehiclesInApp.id, vehiclesInApp.tenantId],
-      name: 'vehicle_incidents_vehicle_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.reportedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_incidents_reported_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
-      name: 'vehicle_incidents_lesson_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.acknowledgedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_incidents_acknowledged_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_incidents_created_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.updatedBy],
-      foreignColumns: [usersInApp.id],
-      name: 'vehicle_incidents_updated_by_fkey',
-    }),
-    unique('vehicle_incidents_tenant_id_id_key').on(table.tenantId, table.id),
-    pgPolicy('tenant_isolation', {
-      as: 'permissive',
-      for: 'all',
-      to: ['public'],
-      using: sql`(tenant_id = current_tenant_id())`,
-      withCheck: sql`(tenant_id = current_tenant_id())`,
-    }),
-    check(
-      'vehicle_incidents_latitude_check',
-      sql`(latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)`,
-    ),
-    check(
-      'vehicle_incidents_longitude_check',
-      sql`(longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)`,
-    ),
-    check('vehicle_incidents_check', sql`(resolved_at IS NULL) OR (resolved_at >= reported_at)`),
+    unique('plans_code_key').on(table.code),
+    check('plans_max_active_learners_check', sql`max_active_learners > 0`),
+    check('plans_max_instructors_check', sql`max_instructors > 0`),
+    check('plans_max_vehicles_check', sql`max_vehicles > 0`),
+    check('plans_monthly_price_paise_check', sql`monthly_price_paise >= 0`),
   ],
 );
+
+export const schemaMigrationsInApp = app.table('schema_migrations', {
+  id: text().primaryKey().notNull(),
+  checksum: text().notNull(),
+  appliedAt: timestamp('applied_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+});
 
 export const instructorVehicleQualificationsInApp = app.table(
   'instructor_vehicle_qualifications',
@@ -5027,15 +5030,15 @@ export const instructorVehicleQualificationsInApp = app.table(
   },
   (table) => [
     foreignKey({
+      columns: [table.tenantId, table.instructorId],
+      foreignColumns: [instructorsInApp.tenantId, instructorsInApp.id],
+      name: 'instructor_vehicle_qualifications_instructor_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'instructor_vehicle_qualifications_tenant_id_fkey',
     }),
-    foreignKey({
-      columns: [table.tenantId, table.instructorId],
-      foreignColumns: [instructorsInApp.id, instructorsInApp.tenantId],
-      name: 'instructor_vehicle_qualifications_instructor_id_fkey',
-    }).onDelete('cascade'),
     primaryKey({
       columns: [table.instructorId, table.vehicleType],
       name: 'instructor_vehicle_qualifications_pkey',
@@ -5133,19 +5136,19 @@ export const lessonSkillAssessmentsInApp = app.table(
       table.skillId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'lesson_skill_assessments_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.lessonReportId],
-      foreignColumns: [lessonReportsInApp.id, lessonReportsInApp.tenantId],
+      foreignColumns: [lessonReportsInApp.tenantId, lessonReportsInApp.id],
       name: 'lesson_skill_assessments_lesson_report_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
       columns: [table.skillId],
       foreignColumns: [skillsInApp.id],
       name: 'lesson_skill_assessments_skill_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'lesson_skill_assessments_tenant_id_fkey',
     }),
     primaryKey({
       columns: [table.lessonReportId, table.skillId],
@@ -5255,29 +5258,29 @@ export const classAttendancesInApp = app.table(
       table.markedBy.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'class_attendances_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.classSessionId],
-      foreignColumns: [classSessionsInApp.id, classSessionsInApp.tenantId],
+      foreignColumns: [classSessionsInApp.tenantId, classSessionsInApp.id],
       name: 'class_attendances_class_session_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'class_attendances_learner_id_fkey',
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [enrollmentsInApp.tenantId, enrollmentsInApp.id],
+      name: 'class_attendances_enrollment_id_fkey',
     }),
     foreignKey({
-      columns: [table.tenantId, table.enrollmentId],
-      foreignColumns: [enrollmentsInApp.id, enrollmentsInApp.tenantId],
-      name: 'class_attendances_enrollment_id_fkey',
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'class_attendances_learner_id_fkey',
     }),
     foreignKey({
       columns: [table.markedBy],
       foreignColumns: [usersInApp.id],
       name: 'class_attendances_marked_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'class_attendances_tenant_id_fkey',
     }),
     primaryKey({
       columns: [table.classSessionId, table.learnerId],
@@ -5314,13 +5317,8 @@ export const practiceAttemptAnswersInApp = app.table(
       table.selectedOptionId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'practice_attempt_answers_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.attemptId],
-      foreignColumns: [practiceAttemptsInApp.id, practiceAttemptsInApp.tenantId],
+      foreignColumns: [practiceAttemptsInApp.tenantId, practiceAttemptsInApp.id],
       name: 'practice_attempt_answers_attempt_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
@@ -5332,6 +5330,11 @@ export const practiceAttemptAnswersInApp = app.table(
       columns: [table.selectedOptionId],
       foreignColumns: [questionOptionsInApp.id],
       name: 'practice_attempt_answers_selected_option_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'practice_attempt_answers_tenant_id_fkey',
     }),
     primaryKey({
       columns: [table.attemptId, table.questionId],
@@ -5372,20 +5375,20 @@ export const learnerGuardiansInApp = app.table(
       table.guardianId.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
+      columns: [table.tenantId, table.guardianId],
+      foreignColumns: [guardiansInApp.tenantId, guardiansInApp.id],
+      name: 'learner_guardians_guardian_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId, table.learnerId],
+      foreignColumns: [learnersInApp.tenantId, learnersInApp.id],
+      name: 'learner_guardians_learner_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenantsInApp.id],
       name: 'learner_guardians_tenant_id_fkey',
     }),
-    foreignKey({
-      columns: [table.tenantId, table.learnerId],
-      foreignColumns: [learnersInApp.id, learnersInApp.tenantId],
-      name: 'learner_guardians_learner_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.tenantId, table.guardianId],
-      foreignColumns: [guardiansInApp.id, guardiansInApp.tenantId],
-      name: 'learner_guardians_guardian_id_fkey',
-    }).onDelete('cascade'),
     primaryKey({ columns: [table.learnerId, table.guardianId], name: 'learner_guardians_pkey' }),
     pgPolicy('tenant_isolation', {
       as: 'permissive',
@@ -5419,24 +5422,24 @@ export const disruptionImpactsInApp = app.table(
       table.resolvedBy.asc().nullsLast().op('uuid_ops'),
     ),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'disruption_impacts_tenant_id_fkey',
-    }),
-    foreignKey({
       columns: [table.tenantId, table.disruptionId],
-      foreignColumns: [disruptionsInApp.id, disruptionsInApp.tenantId],
+      foreignColumns: [disruptionsInApp.tenantId, disruptionsInApp.id],
       name: 'disruption_impacts_disruption_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
       columns: [table.tenantId, table.lessonId],
-      foreignColumns: [lessonsInApp.id, lessonsInApp.tenantId],
+      foreignColumns: [lessonsInApp.tenantId, lessonsInApp.id],
       name: 'disruption_impacts_lesson_id_fkey',
     }),
     foreignKey({
       columns: [table.resolvedBy],
       foreignColumns: [usersInApp.id],
       name: 'disruption_impacts_resolved_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'disruption_impacts_tenant_id_fkey',
     }),
     primaryKey({ columns: [table.disruptionId, table.lessonId], name: 'disruption_impacts_pkey' }),
     pgPolicy('tenant_isolation', {
@@ -5476,30 +5479,30 @@ export const tenantMembershipsInApp = app.table(
       .using('btree', table.userId.asc().nullsLast().op('uuid_ops'))
       .where(sql`(status = 'active'::membership_status)`),
     foreignKey({
-      columns: [table.tenantId],
-      foreignColumns: [tenantsInApp.id],
-      name: 'tenant_memberships_tenant_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.userId],
+      columns: [table.createdBy],
       foreignColumns: [usersInApp.id],
-      name: 'tenant_memberships_user_id_fkey',
-    }).onDelete('cascade'),
+      name: 'tenant_memberships_created_by_fkey',
+    }),
     foreignKey({
       columns: [table.invitedBy],
       foreignColumns: [usersInApp.id],
       name: 'tenant_memberships_invited_by_fkey',
     }),
     foreignKey({
-      columns: [table.createdBy],
-      foreignColumns: [usersInApp.id],
-      name: 'tenant_memberships_created_by_fkey',
+      columns: [table.tenantId],
+      foreignColumns: [tenantsInApp.id],
+      name: 'tenant_memberships_tenant_id_fkey',
     }),
     foreignKey({
       columns: [table.updatedBy],
       foreignColumns: [usersInApp.id],
       name: 'tenant_memberships_updated_by_fkey',
     }),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [usersInApp.id],
+      name: 'tenant_memberships_user_id_fkey',
+    }).onDelete('cascade'),
     primaryKey({ columns: [table.tenantId, table.userId], name: 'tenant_memberships_pkey' }),
     pgPolicy('tenant_isolation', {
       as: 'permissive',
@@ -5552,142 +5555,6 @@ export const idempotencyKeysInApp = app.table(
     }),
   ],
 );
-export const vVehicleBreakdownsInApp = app
-  .view('v_vehicle_breakdowns', {
-    tenantId: uuid('tenant_id'),
-    vehicleId: uuid('vehicle_id'),
-    displayName: varchar('display_name', { length: 30 }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    breakdowns90D: bigint('breakdowns_90d', { mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    breakdowns30D: bigint('breakdowns_30d', { mode: 'number' }),
-    downtimeHours90D: numeric('downtime_hours_90d'),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT i.tenant_id, i.vehicle_id, v.display_name, count(*) AS breakdowns_90d, count(*) FILTER (WHERE i.reported_at >= (now() - '30 days'::interval)) AS breakdowns_30d, COALESCE(round(sum(EXTRACT(epoch FROM COALESCE(i.resolved_at, now()) - i.reported_at) / 3600::numeric), 1), 0::numeric) AS downtime_hours_90d FROM vehicle_incidents i JOIN vehicles v ON v.id = i.vehicle_id AND v.tenant_id = i.tenant_id WHERE i.incident_type = 'breakdown'::incident_type AND i.reported_at >= (now() - '90 days'::interval) GROUP BY i.tenant_id, i.vehicle_id, v.display_name`,
-  );
-
-export const vInstructorHoursInApp = app
-  .view('v_instructor_hours', {
-    tenantId: uuid('tenant_id'),
-    instructorId: uuid('instructor_id'),
-    month: date(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    lessons: bigint({ mode: 'number' }),
-    taughtMinutes: integer('taught_minutes'),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT tenant_id, instructor_id, date_trunc('month'::text, (starts_at AT TIME ZONE tenant_timezone(tenant_id)))::date AS month, count(*) AS lessons, sum(EXTRACT(epoch FROM ends_at - starts_at) / 60::numeric)::integer AS taught_minutes FROM lessons l WHERE status = ANY (ARRAY['completed'::lesson_status, 'no_show'::lesson_status, 'late_cancelled'::lesson_status]) GROUP BY tenant_id, instructor_id, (date_trunc('month'::text, (starts_at AT TIME ZONE tenant_timezone(tenant_id)))::date)`,
-  );
-
-export const vReadinessInApp = app
-  .view('v_readiness', {
-    tenantId: uuid('tenant_id'),
-    learnerId: uuid('learner_id'),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    attemptsConsidered: bigint('attempts_considered', { mode: 'number' }),
-    avgPct: numeric('avg_pct'),
-    llReady: boolean('ll_ready'),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    coreTotal: bigint('core_total', { mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    coreCompetent: bigint('core_competent', { mode: 'number' }),
-    coreSkillsReady: boolean('core_skills_ready'),
-    instructorRecommends: boolean('instructor_recommends'),
-    dlReady: boolean('dl_ready'),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT le.tenant_id, le.id AS learner_id, mt.attempts_considered, mt.avg_pct, mt.attempts_considered >= rr.last_n AND mt.avg_pct >= rr.min_pct::numeric AS ll_ready, sk.core_total, sk.core_competent, sk.core_total > 0 AND sk.core_total = sk.core_competent AS core_skills_ready, COALESCE(lr.recommends_test_readiness, false) AS instructor_recommends, sk.core_total > 0 AND sk.core_total = sk.core_competent AND COALESCE(lr.recommends_test_readiness, false) AS dl_ready FROM learners le CROSS JOIN LATERAL ( SELECT COALESCE((setting_json(le.tenant_id, 'assessments.ll_ready_rule'::text) ->> 'last_n'::text)::integer, 3) AS last_n, COALESCE((setting_json(le.tenant_id, 'assessments.ll_ready_rule'::text) ->> 'min_pct'::text)::integer, 80) AS min_pct) rr LEFT JOIN LATERAL ( SELECT count(*) AS attempts_considered, COALESCE(round(avg(100.0 * a.score::numeric / a.question_count::numeric), 1), 0::numeric) AS avg_pct FROM ( SELECT pa.score, pa.question_count, row_number() OVER (ORDER BY pa.submitted_at DESC) AS rn FROM practice_attempts pa WHERE pa.learner_id = le.id AND pa.tenant_id = le.tenant_id AND pa.mode = 'mock_ll_test'::practice_mode AND pa.status = 'submitted'::practice_attempt_status) a WHERE a.rn <= rr.last_n) mt ON true LEFT JOIN LATERAL ( SELECT count(*) FILTER (WHERE s.is_core_for_test) AS core_total, count(*) FILTER (WHERE s.is_core_for_test AND (p.level = ANY (ARRAY['competent'::skill_level, 'test_ready'::skill_level]))) AS core_competent FROM v_learner_skill_progress p JOIN skills s ON s.id = p.skill_id WHERE p.learner_id = le.id AND p.tenant_id = le.tenant_id) sk ON true LEFT JOIN LATERAL ( SELECT r.recommends_test_readiness FROM lesson_reports r JOIN lessons l ON l.id = r.lesson_id AND l.tenant_id = r.tenant_id WHERE l.learner_id = le.id AND l.tenant_id = le.tenant_id ORDER BY r.submitted_at DESC LIMIT 1) lr ON true WHERE le.deleted_at IS NULL`,
-  );
-
-export const vFirstAttemptPassRateInApp = app
-  .view('v_first_attempt_pass_rate', {
-    tenantId: uuid('tenant_id'),
-    month: date(),
-    testType: rtoTestTypeInApp('test_type'),
-    courseId: uuid('course_id'),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    passed: bigint({ mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    decided: bigint({ mode: 'number' }),
-    passRatePct: numeric('pass_rate_pct'),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT t.tenant_id, date_trunc('month'::text, (t.scheduled_at AT TIME ZONE tenant_timezone(t.tenant_id)))::date AS month, t.test_type, e.course_id, count(*) FILTER (WHERE t.result = 'passed'::rto_test_result) AS passed, count(*) FILTER (WHERE t.result = ANY (ARRAY['passed'::rto_test_result, 'failed'::rto_test_result])) AS decided, CASE WHEN count(*) FILTER (WHERE t.result = ANY (ARRAY['passed'::rto_test_result, 'failed'::rto_test_result])) = 0 THEN NULL::numeric ELSE round(100.0 * count(*) FILTER (WHERE t.result = 'passed'::rto_test_result)::numeric / count(*) FILTER (WHERE t.result = ANY (ARRAY['passed'::rto_test_result, 'failed'::rto_test_result]))::numeric, 1) END AS pass_rate_pct FROM rto_tests t JOIN licence_journeys j ON j.id = t.journey_id AND j.tenant_id = t.tenant_id LEFT JOIN enrollments e ON e.id = j.enrollment_id AND e.tenant_id = j.tenant_id WHERE t.attempt_number = 1 GROUP BY t.tenant_id, (date_trunc('month'::text, (t.scheduled_at AT TIME ZONE tenant_timezone(t.tenant_id)))::date), t.test_type, e.course_id`,
-  );
-
-export const vEnquiryFunnelInApp = app
-  .view('v_enquiry_funnel', {
-    tenantId: uuid('tenant_id'),
-    month: date(),
-    source: enquirySourceInApp(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    enquiries: bigint({ mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    reachedTrial: bigint('reached_trial', { mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    converted: bigint({ mode: 'number' }),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT tenant_id, date_trunc('month'::text, (created_at AT TIME ZONE tenant_timezone(tenant_id)))::date AS month, source, count(*) AS enquiries, count(*) FILTER (WHERE (status = ANY (ARRAY['trial_scheduled'::enquiry_status, 'trial_completed'::enquiry_status, 'converted'::enquiry_status])) OR (EXISTS ( SELECT 1 FROM lessons l WHERE l.enquiry_id = q.id AND l.tenant_id = q.tenant_id))) AS reached_trial, count(*) FILTER (WHERE status = 'converted'::enquiry_status) AS converted FROM enquiries q GROUP BY tenant_id, (date_trunc('month'::text, (created_at AT TIME ZONE tenant_timezone(tenant_id)))::date), source`,
-  );
-
-export const vDailyRevenueInApp = app
-  .view('v_daily_revenue', {
-    tenantId: uuid('tenant_id'),
-    day: date(),
-    lineType: invoiceLineTypeInApp('line_type'),
-    courseId: uuid('course_id'),
-    taxablePaise: numeric('taxable_paise'),
-    gstPaise: numeric('gst_paise'),
-    governmentFeePaise: numeric('government_fee_paise'),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT i.tenant_id, i.issue_date AS day, il.line_type, e.course_id, sum(il.taxable_value_paise) AS taxable_paise, sum(il.cgst_paise + il.sgst_paise + il.igst_paise) AS gst_paise, sum( CASE WHEN il.line_type = 'government_fee'::invoice_line_type THEN il.line_total_paise ELSE 0::bigint END) AS government_fee_paise FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id AND i.tenant_id = il.tenant_id LEFT JOIN enrollments e ON e.id = il.enrollment_id AND e.tenant_id = il.tenant_id WHERE i.status = ANY (ARRAY['issued'::invoice_status, 'partially_paid'::invoice_status, 'paid'::invoice_status]) GROUP BY i.tenant_id, i.issue_date, il.line_type, e.course_id`,
-  );
-
-export const vDailyCollectionsInApp = app
-  .view('v_daily_collections', {
-    tenantId: uuid('tenant_id'),
-    day: date(),
-    method: paymentMethodInApp(),
-    collectedPaise: numeric('collected_paise'),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    payments: bigint({ mode: 'number' }),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT tenant_id, (received_at AT TIME ZONE tenant_timezone(tenant_id))::date AS day, method, sum(amount_paise - refunded_paise) AS collected_paise, count(*) AS payments FROM payments p WHERE status = ANY (ARRAY['completed'::payment_status, 'partially_refunded'::payment_status]) GROUP BY tenant_id, ((received_at AT TIME ZONE tenant_timezone(tenant_id))::date), method`,
-  );
-
-export const vTenantUsageInApp = app
-  .view('v_tenant_usage', {
-    tenantId: uuid('tenant_id'),
-    slug: varchar({ length: 30 }),
-    name: text(),
-    status: tenantStatusInApp(),
-    planCode: varchar('plan_code', { length: 30 }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    vehicles: bigint({ mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    instructors: bigint({ mode: 'number' }),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    activeLearners: bigint('active_learners', { mode: 'number' }),
-    maxVehicles: integer('max_vehicles'),
-    maxInstructors: integer('max_instructors'),
-    maxActiveLearners: integer('max_active_learners'),
-  })
-  .with({ securityInvoker: true })
-  .as(
-    sql`SELECT t.id AS tenant_id, t.slug, t.name, t.status, p.code AS plan_code, ( SELECT count(*) AS count FROM vehicles v WHERE v.tenant_id = t.id AND v.deleted_at IS NULL AND v.status <> 'retired'::vehicle_status) AS vehicles, ( SELECT count(*) AS count FROM instructors i WHERE i.tenant_id = t.id AND i.deleted_at IS NULL AND i.status = 'active'::instructor_status) AS instructors, ( SELECT count(*) AS count FROM learners l WHERE l.tenant_id = t.id AND l.deleted_at IS NULL AND l.status = 'active'::learner_status) AS active_learners, COALESCE((t.plan_overrides ->> 'max_vehicles'::text)::integer, p.max_vehicles) AS max_vehicles, COALESCE((t.plan_overrides ->> 'max_instructors'::text)::integer, p.max_instructors) AS max_instructors, COALESCE((t.plan_overrides ->> 'max_active_learners'::text)::integer, p.max_active_learners) AS max_active_learners FROM tenants t JOIN plans p ON p.id = t.plan_id`,
-  );
-
 export const vEnrollmentUsageInApp = app
   .view('v_enrollment_usage', {
     tenantId: uuid('tenant_id'),
@@ -5801,4 +5668,140 @@ export const vVehicleCostsMonthlyInApp = app
   .with({ securityInvoker: true })
   .as(
     sql`WITH costs AS ( SELECT f.tenant_id, f.vehicle_id, date_trunc('month'::text, (f.filled_at AT TIME ZONE tenant_timezone(f.tenant_id)))::date AS month, f.cost_paise AS fuel_paise, 0::bigint AS service_paise, 0::bigint AS document_paise, 0::bigint AS fine_paise FROM fuel_logs f UNION ALL SELECT s.tenant_id, s.vehicle_id, date_trunc('month'::text, (COALESCE(s.completed_at, s.started_at, s.scheduled_for::timestamp with time zone) AT TIME ZONE tenant_timezone(s.tenant_id)))::date AS date_trunc, 0, s.cost_paise, 0, 0 FROM vehicle_service_records s WHERE s.status = 'completed'::service_status UNION ALL SELECT d.tenant_id, d.vehicle_id, date_trunc('month'::text, d.issued_on::timestamp with time zone)::date AS date_trunc, 0, 0, COALESCE(d.cost_paise, 0::bigint) AS "coalesce", 0 FROM vehicle_documents d WHERE d.issued_on IS NOT NULL UNION ALL SELECT t.tenant_id, t.vehicle_id, date_trunc('month'::text, (t.offence_at AT TIME ZONE tenant_timezone(t.tenant_id)))::date AS date_trunc, 0, 0, 0, t.amount_paise FROM traffic_fines t WHERE t.liability = 'school'::fine_liability ), km AS ( SELECT l.tenant_id, l.vehicle_id, date_trunc('month'::text, (l.starts_at AT TIME ZONE tenant_timezone(l.tenant_id)))::date AS month, COALESCE(sum(l.end_odometer_km - l.start_odometer_km), 0::bigint) AS km_driven FROM lessons l WHERE l.status = 'completed'::lesson_status AND l.end_odometer_km IS NOT NULL AND l.start_odometer_km IS NOT NULL GROUP BY l.tenant_id, l.vehicle_id, (date_trunc('month'::text, (l.starts_at AT TIME ZONE tenant_timezone(l.tenant_id)))::date) ) SELECT c.tenant_id, c.vehicle_id, c.month, sum(c.fuel_paise) AS fuel_paise, sum(c.service_paise) AS service_paise, sum(c.document_paise) AS document_paise, sum(c.fine_paise) AS fine_paise, sum(c.fuel_paise + c.service_paise + c.document_paise + c.fine_paise) AS total_paise, COALESCE(max(k.km_driven), 0::bigint) AS km_driven FROM costs c LEFT JOIN km k ON k.tenant_id = c.tenant_id AND k.vehicle_id = c.vehicle_id AND k.month = c.month GROUP BY c.tenant_id, c.vehicle_id, c.month`,
+  );
+
+export const vVehicleBreakdownsInApp = app
+  .view('v_vehicle_breakdowns', {
+    tenantId: uuid('tenant_id'),
+    vehicleId: uuid('vehicle_id'),
+    displayName: varchar('display_name', { length: 30 }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    breakdowns90D: bigint('breakdowns_90d', { mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    breakdowns30D: bigint('breakdowns_30d', { mode: 'number' }),
+    downtimeHours90D: numeric('downtime_hours_90d'),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT i.tenant_id, i.vehicle_id, v.display_name, count(*) AS breakdowns_90d, count(*) FILTER (WHERE i.reported_at >= (now() - '30 days'::interval)) AS breakdowns_30d, COALESCE(round(sum(EXTRACT(epoch FROM COALESCE(i.resolved_at, now()) - i.reported_at) / 3600::numeric), 1), 0::numeric) AS downtime_hours_90d FROM vehicle_incidents i JOIN vehicles v ON v.id = i.vehicle_id AND v.tenant_id = i.tenant_id WHERE i.incident_type = 'breakdown'::incident_type AND i.reported_at >= (now() - '90 days'::interval) GROUP BY i.tenant_id, i.vehicle_id, v.display_name`,
+  );
+
+export const vFirstAttemptPassRateInApp = app
+  .view('v_first_attempt_pass_rate', {
+    tenantId: uuid('tenant_id'),
+    month: date(),
+    testType: rtoTestTypeInApp('test_type'),
+    courseId: uuid('course_id'),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    passed: bigint({ mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    decided: bigint({ mode: 'number' }),
+    passRatePct: numeric('pass_rate_pct'),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT t.tenant_id, date_trunc('month'::text, (t.scheduled_at AT TIME ZONE tenant_timezone(t.tenant_id)))::date AS month, t.test_type, e.course_id, count(*) FILTER (WHERE t.result = 'passed'::rto_test_result) AS passed, count(*) FILTER (WHERE t.result = ANY (ARRAY['passed'::rto_test_result, 'failed'::rto_test_result])) AS decided, CASE WHEN count(*) FILTER (WHERE t.result = ANY (ARRAY['passed'::rto_test_result, 'failed'::rto_test_result])) = 0 THEN NULL::numeric ELSE round(100.0 * count(*) FILTER (WHERE t.result = 'passed'::rto_test_result)::numeric / count(*) FILTER (WHERE t.result = ANY (ARRAY['passed'::rto_test_result, 'failed'::rto_test_result]))::numeric, 1) END AS pass_rate_pct FROM rto_tests t JOIN licence_journeys j ON j.id = t.journey_id AND j.tenant_id = t.tenant_id LEFT JOIN enrollments e ON e.id = j.enrollment_id AND e.tenant_id = j.tenant_id WHERE t.attempt_number = 1 GROUP BY t.tenant_id, (date_trunc('month'::text, (t.scheduled_at AT TIME ZONE tenant_timezone(t.tenant_id)))::date), t.test_type, e.course_id`,
+  );
+
+export const vEnquiryFunnelInApp = app
+  .view('v_enquiry_funnel', {
+    tenantId: uuid('tenant_id'),
+    month: date(),
+    source: enquirySourceInApp(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    enquiries: bigint({ mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    reachedTrial: bigint('reached_trial', { mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    converted: bigint({ mode: 'number' }),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT tenant_id, date_trunc('month'::text, (created_at AT TIME ZONE tenant_timezone(tenant_id)))::date AS month, source, count(*) AS enquiries, count(*) FILTER (WHERE (status = ANY (ARRAY['trial_scheduled'::enquiry_status, 'trial_completed'::enquiry_status, 'converted'::enquiry_status])) OR (EXISTS ( SELECT 1 FROM lessons l WHERE l.enquiry_id = q.id AND l.tenant_id = q.tenant_id))) AS reached_trial, count(*) FILTER (WHERE status = 'converted'::enquiry_status) AS converted FROM enquiries q GROUP BY tenant_id, (date_trunc('month'::text, (created_at AT TIME ZONE tenant_timezone(tenant_id)))::date), source`,
+  );
+
+export const vInstructorHoursInApp = app
+  .view('v_instructor_hours', {
+    tenantId: uuid('tenant_id'),
+    instructorId: uuid('instructor_id'),
+    month: date(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    lessons: bigint({ mode: 'number' }),
+    taughtMinutes: integer('taught_minutes'),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT tenant_id, instructor_id, date_trunc('month'::text, (starts_at AT TIME ZONE tenant_timezone(tenant_id)))::date AS month, count(*) AS lessons, sum(EXTRACT(epoch FROM ends_at - starts_at) / 60::numeric)::integer AS taught_minutes FROM lessons l WHERE status = ANY (ARRAY['completed'::lesson_status, 'no_show'::lesson_status, 'late_cancelled'::lesson_status]) GROUP BY tenant_id, instructor_id, (date_trunc('month'::text, (starts_at AT TIME ZONE tenant_timezone(tenant_id)))::date)`,
+  );
+
+export const vReadinessInApp = app
+  .view('v_readiness', {
+    tenantId: uuid('tenant_id'),
+    learnerId: uuid('learner_id'),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    attemptsConsidered: bigint('attempts_considered', { mode: 'number' }),
+    avgPct: numeric('avg_pct'),
+    llReady: boolean('ll_ready'),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    coreTotal: bigint('core_total', { mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    coreCompetent: bigint('core_competent', { mode: 'number' }),
+    coreSkillsReady: boolean('core_skills_ready'),
+    instructorRecommends: boolean('instructor_recommends'),
+    dlReady: boolean('dl_ready'),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT le.tenant_id, le.id AS learner_id, mt.attempts_considered, mt.avg_pct, mt.attempts_considered >= rr.last_n AND mt.avg_pct >= rr.min_pct::numeric AS ll_ready, sk.core_total, sk.core_competent, sk.core_total > 0 AND sk.core_total = sk.core_competent AS core_skills_ready, COALESCE(lr.recommends_test_readiness, false) AS instructor_recommends, sk.core_total > 0 AND sk.core_total = sk.core_competent AND COALESCE(lr.recommends_test_readiness, false) AS dl_ready FROM learners le CROSS JOIN LATERAL ( SELECT COALESCE((setting_json(le.tenant_id, 'assessments.ll_ready_rule'::text) ->> 'last_n'::text)::integer, 3) AS last_n, COALESCE((setting_json(le.tenant_id, 'assessments.ll_ready_rule'::text) ->> 'min_pct'::text)::integer, 80) AS min_pct) rr LEFT JOIN LATERAL ( SELECT count(*) AS attempts_considered, COALESCE(round(avg(100.0 * a.score::numeric / a.question_count::numeric), 1), 0::numeric) AS avg_pct FROM ( SELECT pa.score, pa.question_count, row_number() OVER (ORDER BY pa.submitted_at DESC) AS rn FROM practice_attempts pa WHERE pa.learner_id = le.id AND pa.tenant_id = le.tenant_id AND pa.mode = 'mock_ll_test'::practice_mode AND pa.status = 'submitted'::practice_attempt_status) a WHERE a.rn <= rr.last_n) mt ON true LEFT JOIN LATERAL ( SELECT count(*) FILTER (WHERE s.is_core_for_test) AS core_total, count(*) FILTER (WHERE s.is_core_for_test AND (p.level = ANY (ARRAY['competent'::skill_level, 'test_ready'::skill_level]))) AS core_competent FROM v_learner_skill_progress p JOIN skills s ON s.id = p.skill_id WHERE p.learner_id = le.id AND p.tenant_id = le.tenant_id) sk ON true LEFT JOIN LATERAL ( SELECT r.recommends_test_readiness FROM lesson_reports r JOIN lessons l ON l.id = r.lesson_id AND l.tenant_id = r.tenant_id WHERE l.learner_id = le.id AND l.tenant_id = le.tenant_id ORDER BY r.submitted_at DESC LIMIT 1) lr ON true WHERE le.deleted_at IS NULL`,
+  );
+
+export const vDailyRevenueInApp = app
+  .view('v_daily_revenue', {
+    tenantId: uuid('tenant_id'),
+    day: date(),
+    lineType: invoiceLineTypeInApp('line_type'),
+    courseId: uuid('course_id'),
+    taxablePaise: numeric('taxable_paise'),
+    gstPaise: numeric('gst_paise'),
+    governmentFeePaise: numeric('government_fee_paise'),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT i.tenant_id, i.issue_date AS day, il.line_type, e.course_id, sum(il.taxable_value_paise) AS taxable_paise, sum(il.cgst_paise + il.sgst_paise + il.igst_paise) AS gst_paise, sum( CASE WHEN il.line_type = 'government_fee'::invoice_line_type THEN il.line_total_paise ELSE 0::bigint END) AS government_fee_paise FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id AND i.tenant_id = il.tenant_id LEFT JOIN enrollments e ON e.id = il.enrollment_id AND e.tenant_id = il.tenant_id WHERE i.status = ANY (ARRAY['issued'::invoice_status, 'partially_paid'::invoice_status, 'paid'::invoice_status]) GROUP BY i.tenant_id, i.issue_date, il.line_type, e.course_id`,
+  );
+
+export const vDailyCollectionsInApp = app
+  .view('v_daily_collections', {
+    tenantId: uuid('tenant_id'),
+    day: date(),
+    method: paymentMethodInApp(),
+    collectedPaise: numeric('collected_paise'),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    payments: bigint({ mode: 'number' }),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT tenant_id, (received_at AT TIME ZONE tenant_timezone(tenant_id))::date AS day, method, sum(amount_paise - refunded_paise) AS collected_paise, count(*) AS payments FROM payments p WHERE status = ANY (ARRAY['completed'::payment_status, 'partially_refunded'::payment_status]) GROUP BY tenant_id, ((received_at AT TIME ZONE tenant_timezone(tenant_id))::date), method`,
+  );
+
+export const vTenantUsageInApp = app
+  .view('v_tenant_usage', {
+    tenantId: uuid('tenant_id'),
+    slug: varchar({ length: 30 }),
+    name: text(),
+    status: tenantStatusInApp(),
+    planCode: varchar('plan_code', { length: 30 }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    vehicles: bigint({ mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    instructors: bigint({ mode: 'number' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    activeLearners: bigint('active_learners', { mode: 'number' }),
+    maxVehicles: integer('max_vehicles'),
+    maxInstructors: integer('max_instructors'),
+    maxActiveLearners: integer('max_active_learners'),
+  })
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT t.id AS tenant_id, t.slug, t.name, t.status, p.code AS plan_code, ( SELECT count(*) AS count FROM vehicles v WHERE v.tenant_id = t.id AND v.deleted_at IS NULL AND v.status <> 'retired'::vehicle_status) AS vehicles, ( SELECT count(*) AS count FROM instructors i WHERE i.tenant_id = t.id AND i.deleted_at IS NULL AND i.status = 'active'::instructor_status) AS instructors, ( SELECT count(*) AS count FROM learners l WHERE l.tenant_id = t.id AND l.deleted_at IS NULL AND l.status = 'active'::learner_status) AS active_learners, COALESCE((t.plan_overrides ->> 'max_vehicles'::text)::integer, p.max_vehicles) AS max_vehicles, COALESCE((t.plan_overrides ->> 'max_instructors'::text)::integer, p.max_instructors) AS max_instructors, COALESCE((t.plan_overrides ->> 'max_active_learners'::text)::integer, p.max_active_learners) AS max_active_learners FROM tenants t JOIN plans p ON p.id = t.plan_id`,
   );

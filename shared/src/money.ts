@@ -160,3 +160,92 @@ export function splitInstallments(total: Paise, percentagesBps: number[]): Paise
   parts[parts.length - 1] = (parts[parts.length - 1] ?? 0) + (total - allocated);
   return parts;
 }
+
+/**
+ * Split `total` across `parts` in proportion to their sizes so the pieces add up to `total` exactly
+ * (largest remainder). Used to spread a credit note over the taxable value, CGST, SGST and so on.
+ */
+export function proportionalSplit(total: Paise, parts: Paise[]): Paise[] {
+  assertPaise(total, 'total');
+  const sum = parts.reduce((a, b) => a + b, 0);
+  if (sum === 0) throw new RangeError('nothing to split across');
+  const exact = parts.map((p) => (total * p) / sum);
+  const floors = exact.map((x) => Math.floor(x));
+  let left = total - floors.reduce((a, b) => a + b, 0);
+  const order = exact
+    .map((x, i) => ({ i, frac: x - Math.floor(x) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    if ((parts[i] ?? 0) > 0) {
+      floors[i] = (floors[i] ?? 0) + 1;
+      left -= 1;
+    }
+  }
+  return floors;
+}
+
+const ONES = [
+  '',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+function below1000(n: number): string {
+  const parts: string[] = [];
+  if (n >= 100) {
+    parts.push(`${ONES[Math.floor(n / 100)]} hundred`);
+    n %= 100;
+  }
+  if (n >= 20) {
+    parts.push(TENS[Math.floor(n / 10)]! + (n % 10 ? `-${ONES[n % 10]}` : ''));
+  } else if (n > 0) {
+    parts.push(ONES[n]!);
+  }
+  return parts.join(' ');
+}
+
+/** "Rupees ten thousand five hundred only" (Indian lakh / crore grouping), as printed on invoices. */
+export function amountInWords(paise: Paise): string {
+  assertPaise(paise, 'amount');
+  let rupees = Math.floor(paise / 100);
+  const ps = paise % 100;
+  if (rupees === 0 && ps === 0) return 'Rupees zero only';
+  const units: [number, string][] = [
+    [10_000_000, 'crore'],
+    [100_000, 'lakh'],
+    [1000, 'thousand'],
+  ];
+  const out: string[] = [];
+  for (const [size, name] of units) {
+    if (rupees >= size) {
+      out.push(`${below1000(Math.floor(rupees / size))} ${name}`);
+      rupees %= size;
+    }
+  }
+  if (rupees > 0) out.push(below1000(rupees));
+  const words = out.join(' ');
+  const rupeePart = words ? `Rupees ${words}` : '';
+  const paisePart =
+    ps > 0 ? `${words ? ' and ' : 'Paise '}${below1000(ps)}${words ? ' paise' : ''}` : '';
+  const text = `${rupeePart}${paisePart}`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)} only`;
+}

@@ -175,21 +175,62 @@ describe('no double booking (exclusion constraints on resource_reservations)', (
     expect(err.code).toBe('23P01');
   });
 
-  it('two different schools may use the same clock time (isolation of resources)', async () => {
-    const rs = await pick(c, ids.roadstar).catch(() => null);
-    expect(rs).toBeNull(); // roadstar has no learner/instructors seeded; resources are separate rows anyway
+  it('two different schools can book the very same clock time (resources are per school)', async () => {
+    // Roadstar has cars but no instructor yet: give it one inside this rolled-back transaction
+    const user = await c.query<{ id: string }>(
+      `INSERT INTO users (full_name, phone, status) VALUES ('Roadstar Instructor', '+919811111111', 'active') RETURNING id`,
+    );
+    const ins = await c.query<{ id: string }>(
+      `INSERT INTO instructors (tenant_id, user_id, employee_code, gender, driving_licence_number, driving_licence_expires_on, joined_on)
+       VALUES ($1, $2, 'INS-RS1', 'male', 'MH1420200001', current_date + 365, current_date) RETURNING id`,
+      [ids.roadstar, user.rows[0]!.id],
+    );
+    const rsCar = (
+      await c.query<{ id: string }>(
+        `SELECT id FROM vehicles WHERE tenant_id = $1 AND vehicle_type = 'car' ORDER BY display_name LIMIT 1`,
+        [ids.roadstar],
+      )
+    ).rows[0]!.id;
+    const rsLearner = await newLearner(c, ids.roadstar, 'Roadstar Learner');
+
+    await bookTrial(c, {
+      tenantId: ids.firstgear,
+      learnerId: fg.learner,
+      instructorId: fg.instructors[0]!,
+      vehicleId: fg.cars[0]!,
+      start: at('07'),
+      end: at('07', '45'),
+    });
+    await bookTrial(c, {
+      tenantId: ids.roadstar,
+      learnerId: rsLearner,
+      instructorId: ins.rows[0]!.id,
+      vehicleId: rsCar,
+      start: at('07'),
+      end: at('07', '45'),
+    });
   });
 });
 
 describe('numbering and codes are per school', () => {
-  it('learner codes restart in each school', async () => {
+  it('learner codes count up separately in each school', async () => {
+    const next = async (tenant: string) => {
+      const r = await c.query<{ last_value: number }>(
+        `SELECT last_value FROM document_sequences WHERE tenant_id = $1 AND series = 'L'`,
+        [tenant],
+      );
+      return (r.rows[0]?.last_value ?? 0) + 1;
+    };
+    const fgNext = await next(ids.firstgear);
+    const rsNext = await next(ids.roadstar);
     const a = await newLearner(c, ids.firstgear, 'A');
     const b = await newLearner(c, ids.roadstar, 'B');
     const code = async (id: string) =>
       (await c.query<{ code: string }>(`SELECT code FROM learners WHERE id = $1`, [id])).rows[0]!
         .code;
-    expect(await code(b)).toBe('L-000001'); // Roadstar's first learner
-    expect(await code(a)).toBe('L-000002'); // FirstGear already has the seeded learner
+    const pad = (n: number) => `L-${String(n).padStart(6, '0')}`;
+    expect(await code(a)).toBe(pad(fgNext));
+    expect(await code(b)).toBe(pad(rsNext)); // each school has its own counter
   });
 
   it("invoice numbers use each school's prefix and their own counter, per financial year", async () => {

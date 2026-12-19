@@ -12,6 +12,35 @@ import swaggerUi from 'swagger-ui-express';
 import { buildOpenApiDocument } from '@/core/openapi/registry';
 import { authRouter, registerAuthOpenApi } from '@/modules/auth';
 import { meRouter, registerMeOpenApi } from '@/modules/me';
+import { publicRouter, registerTenantsOpenApi, tenantsRouter } from '@/modules/tenants';
+import { registerSettingsOpenApi, settingsRouter } from '@/modules/settings';
+import { coursesRouter, registerCoursesOpenApi } from '@/modules/courses';
+import {
+  enquiriesRouter,
+  publicEnquiriesRouter,
+  registerEnquiriesOpenApi,
+  registerEnquiryTimeline,
+} from '@/modules/enquiries';
+import {
+  documentsRouter,
+  learnerDocumentsRouter,
+  registerDocumentsOpenApi,
+  registerDocumentsTimeline,
+} from '@/modules/documents';
+import {
+  enrollmentsRouter,
+  registerEnrollmentsOpenApi,
+  registerEnrollmentsTimeline,
+  signingLinkRouter,
+} from '@/modules/enrollments';
+import {
+  billingRouter,
+  registerBillingHooks,
+  registerBillingOpenApi,
+  registerBillingTimeline,
+} from '@/modules/billing';
+import { filesRouter } from '@/modules/files';
+import { learnersRouter, myLearnersRouter, registerLearnersOpenApi } from '@/modules/learners';
 
 let docsRegistered = false;
 
@@ -19,11 +48,26 @@ let docsRegistered = false;
 function tenantRouter(): Router {
   const r = Router({ mergeParams: true });
   r.use('/me', meRouter);
+  r.use(tenantsRouter); // /tenant-profile, /usage, /setup-checklist
+  r.use('/settings', settingsRouter);
+  r.use('/courses', coursesRouter);
+  r.use('/enquiries', enquiriesRouter);
+  r.use('/learners/:id/documents', learnerDocumentsRouter);
+  r.use('/learners', learnersRouter);
+  r.use('/documents', documentsRouter);
+  r.use('/enrollments', enrollmentsRouter);
+  r.use(billingRouter); // /invoices, /payments, /credit-notes, /billing
+  r.use('/me/learners', myLearnersRouter);
   // Phase 1+: r.use('/enquiries', ...), r.use('/learners', ...), r.use('/lessons', ...) ...
   return r;
 }
 
 export function createApp(): Express {
+  registerEnquiryTimeline(); // the enquiry's history shows up on the learner's timeline
+  registerDocumentsTimeline(); // so do document uploads and reviews
+  registerEnrollmentsTimeline(); // and enrollments and signed forms
+  registerBillingTimeline(); // and invoices, payments, credit notes
+  registerBillingHooks(); // an enrollment that starts gets its course invoice
   const app = express();
   app.disable('x-powered-by');
   if (env().TRUST_PROXY) app.set('trust proxy', 1);
@@ -43,6 +87,14 @@ export function createApp(): Express {
     if (!docsRegistered) {
       registerAuthOpenApi();
       registerMeOpenApi();
+      registerTenantsOpenApi();
+      registerSettingsOpenApi();
+      registerCoursesOpenApi();
+      registerEnquiriesOpenApi();
+      registerLearnersOpenApi();
+      registerDocumentsOpenApi();
+      registerEnrollmentsOpenApi();
+      registerBillingOpenApi();
       docsRegistered = true; // createApp() may run more than once (tests); register routes once
     }
     const spec = buildOpenApiDocument();
@@ -72,10 +124,14 @@ export function createApp(): Express {
 
   const v1 = Router();
   v1.use('/auth', authRouter);
+  v1.use('/public/schools/:slug/agreements', signingLinkRouter); // a learner's signing link: no sign-in
+  v1.use('/public', publicRouter);
+  v1.use('/public', publicEnquiriesRouter);
+  v1.use('/files', filesRouter); // short-lived download links (local storage driver)
   v1.use(
     '/t/:tenantSlug',
     authenticate,
-    resolveTenant({ allowSuspendedPaths: ['/me'] }),
+    resolveTenant({ allowSuspendedPaths: ['/me', '/usage'] }),
     tenantRouter(),
   );
   app.use('/api/v1', v1);

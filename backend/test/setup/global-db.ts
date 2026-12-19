@@ -29,6 +29,7 @@ async function freePort(): Promise<number> {
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
+  const storageDir = mkdtempSync(join(tmpdir(), 'dsms-files-'));
   let adminUrl = process.env.TEST_DATABASE_URL_ADMIN;
   let stopEmbedded: (() => Promise<void>) | undefined;
   let dataDir: string | undefined;
@@ -72,6 +73,8 @@ export default async function setup(): Promise<() => Promise<void>> {
 
   Object.assign(process.env, {
     NODE_ENV: 'test',
+    STORAGE_DRIVER: 'local',
+    STORAGE_LOCAL_DIR: storageDir,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent',
     RATE_LIMIT_ENABLED: 'false',
     OTP_DEV_FIXED_CODE: '123456',
@@ -100,6 +103,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   await closeDb();
 
   return async () => {
+    rmSync(storageDir, { recursive: true, force: true });
     if (stopEmbedded) {
       await stopEmbedded();
       if (dataDir) rmSync(dataDir, { recursive: true, force: true });

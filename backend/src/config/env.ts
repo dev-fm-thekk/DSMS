@@ -45,12 +45,44 @@ const schema = z
       .regex(/^\d{6}$/)
       .optional(),
 
+    /** Where uploaded files live. `local` = a folder on the server (development); `s3` = S3, Cloudflare R2, MinIO, Supabase S3. */
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_LOCAL_DIR: z.string().default('./storage'),
+    /** How the browser reaches this API (used to build short-lived download links for the local driver). */
+    PUBLIC_API_URL: z.string().url().default('http://localhost:4000'),
+    FILE_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_BUCKET: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    /** MinIO and some providers need bucket-in-path URLs. */
+    S3_FORCE_PATH_STYLE: bool.default(true),
+
     PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
     TRUST_PROXY: bool.default(false),
     /** Turn off HTTP rate limiting (tests only). */
     RATE_LIMIT_ENABLED: bool.default(true),
   })
   .superRefine((env, ctx) => {
+    if (env.STORAGE_DRIVER === 's3') {
+      for (const k of [
+        'S3_ENDPOINT',
+        'S3_BUCKET',
+        'S3_ACCESS_KEY_ID',
+        'S3_SECRET_ACCESS_KEY',
+      ] as const) {
+        if (!env[k])
+          ctx.addIssue({ code: 'custom', path: [k], message: 'required when STORAGE_DRIVER=s3' });
+      }
+    }
+    if (env.NODE_ENV === 'production' && env.STORAGE_DRIVER === 'local') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_DRIVER'],
+        message: 'use s3 in production (local disk is for development)',
+      });
+    }
     if (env.NODE_ENV === 'production') {
       if (env.OTP_DEV_FIXED_CODE) {
         ctx.addIssue({

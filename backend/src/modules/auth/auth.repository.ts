@@ -168,3 +168,29 @@ export const membershipFor = (tx: Tx, tenantId: string, userId: string) =>
         WHERE m.tenant_id = ${tenantId} AND m.user_id = ${userId} AND m.status = 'active'
         GROUP BY t.id, t.slug, t.name, t.status`,
   );
+
+// ── Inviting people into a school (learners, guardians, later instructors) ──────────────────────
+export const insertInvitedUser = async (
+  tx: Tx,
+  v: { fullName: string; phone: string; email?: string | null },
+) =>
+  (await one<{ id: string }>(
+    tx,
+    sql`INSERT INTO users (full_name, phone, email, status) VALUES (${v.fullName}, ${v.phone}, ${v.email ?? null}, 'invited') RETURNING id`,
+  ))!.id;
+
+export const addMembership = async (
+  tx: Tx,
+  tenantId: string,
+  userId: string,
+  role: string,
+  invitedBy: string,
+) => {
+  await tx.execute(sql`
+    INSERT INTO tenant_memberships (tenant_id, user_id, status, invited_by, joined_at)
+    VALUES (${tenantId}, ${userId}, 'active', ${invitedBy}, now())
+    ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active', joined_at = COALESCE(tenant_memberships.joined_at, now())`);
+  await tx.execute(sql`
+    INSERT INTO membership_roles (tenant_id, user_id, role, granted_by)
+    VALUES (${tenantId}, ${userId}, ${role}::user_role, ${invitedBy}) ON CONFLICT DO NOTHING`);
+};

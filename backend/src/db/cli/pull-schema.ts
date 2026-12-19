@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, resolve } from 'node:path';
+import { writeTableAliases } from '../tools/gen-table-aliases';
 import { log, need } from './_env';
 
 need('DATABASE_URL_MIGRATOR');
@@ -38,6 +39,12 @@ if (leftover) {
   );
   process.exit(1);
 }
+// timestamptz columns come back as Date objects (serialised as ISO-8601 in JSON); `date` columns stay 'YYYY-MM-DD' strings
+schema = schema.replace(
+  /withTimezone: true, mode: ['"]string['"]/g,
+  "withTimezone: true, mode: 'date'",
+);
+
 // tables that reference each other (enquiries <-> learners, lessons <-> rto_tests, ...) need an explicit
 // callback return type or TypeScript gives up inferring them
 schema = schema.replace(/\(table\) => \[/g, '(table): PgTableExtraConfigValue[] => [');
@@ -58,3 +65,4 @@ writeFileSync(
     schema,
 );
 log('wrote src/db/schema.generated.ts');
+log(`wrote src/db/tables.generated.ts (${writeTableAliases(backendDir)} tables and views)`);
