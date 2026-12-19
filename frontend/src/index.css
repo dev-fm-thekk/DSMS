@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+
+/* The brand colour is set per school at run time (see TenantRoute); this is the product's own blue until then. */
+:root {
+  --brand: #1d4ed8;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: #f8fafc;
+  color: #0f172a;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* phones with a notch or a home bar */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
