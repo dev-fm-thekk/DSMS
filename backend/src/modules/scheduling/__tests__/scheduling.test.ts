@@ -1,0 +1,303 @@
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Express } from 'express';
+import { createApp } from '@/app';
+import { closeDb } from '@/db/client';
+import { DEV_USERS, FIRSTGEAR_INSTRUCTORS } from '@/db/seed/dev-credentials';
+import {
+  canLearnerMove,
+  canTransitionLesson,
+  computeCancellationOutcome,
+  computePaddedStart,
+  rankCandidatePairs,
+} from '../scheduling.policies';
+import { closeAll, connectAs, tenantIds } from '../../../../test/helpers/db';
+import { API, otpBearer, staffBearer } from '../../../../test/helpers/api';
+import { newLearner, pick } from '../../../../test/helpers/fixtures';
+
+let app: Express;
+let ids: { firstgear: string; roadstar: string };
+let ownerAuth: { Authorization: string };
+let roadstarAuth: { Authorization: string };
+let learnerAuth: { Authorization: string };
+let instructorAuth: { Authorization: string };
+
+beforeAll(async () => {
+  app = createApp();
+  ids = await tenantIds();
+  ownerAuth = (await staffBearer(app, DEV_USERS.owner.email, 'firstgear')).auth;
+  roadstarAuth = (await staffBearer(app, DEV_USERS.roadstarOwner.email, 'roadstar')).auth;
+  learnerAuth = (await otpBearer(app, DEV_USERS.learner.phone, 'firstgear')).auth;
+  instructorAuth = (await otpBearer(app, FIRSTGEAR_INSTRUCTORS[0].phone, 'firstgear')).auth;
+});
+
+afterAll(async () => {
+  await closeAll();
+  await closeDb();
+});
+
+describe('scheduling policies (unit)', () => {
+  it('enforces lesson state machine transitions', () => {
+    expect(canTransitionLesson('scheduled', 'in_progress')).toBe(true);
+    expect(canTransitionLesson('scheduled', 'cancelled')).toBe(true);
+    expect(canTransitionLesson('in_progress', 'completed')).toBe(true);
+    expect(canTransitionLesson('completed', 'cancelled')).toBe(false);
+    expect(canTransitionLesson('cancelled', 'in_progress')).toBe(false);
+  });
+
+  it('applies late cancellation rule strictly for learner/guardian', () => {
+    const start = new Date('2026-12-20T10:00:00Z');
+    const twoHoursBefore = new Date('2026-12-20T08:00:00Z');
+    const fourHoursBefore = new Date('2026-12-20T06:00:00Z');
+
+    expect(
+      computeCancellationOutcome({
+        actor: 'learner',
+        startsAt: start,
+        cancelledAt: twoHoursBefore,
+        cutoffHours: 3,
+      }),
+    ).toEqual({ status: 'late_cancelled', consumesCredit: true });
+
+    expect(
+      computeCancellationOutcome({
+        actor: 'learner',
+        startsAt: start,
+        cancelledAt: fourHoursBefore,
+        cutoffHours: 3,
+      }),
+    ).toEqual({ status: 'cancelled', consumesCredit: false });
+
+    expect(
+      computeCancellationOutcome({
+        actor: 'staff',
+        startsAt: start,
+        cancelledAt: twoHoursBefore,
+        cutoffHours: 3,
+      }),
+    ).toEqual({ status: 'cancelled', consumesCredit: false });
+
+    expect(canLearnerMove({ startsAt: start, now: twoHoursBefore, cutoffHours: 3 })).toBe(false);
+    expect(canLearnerMove({ startsAt: start, now: fourHoursBefore, cutoffHours: 3 })).toBe(true);
+  });
+
+  it('pads start time for pickup buffer and ranks continuity pairs first', () => {
+    const start = new Date('2026-12-20T06:30:00Z');
+    expect(computePaddedStart(start, true, 15).toISOString()).toBe('2026-12-20T06:15:00.000Z');
+    expect(computePaddedStart(start, false, 15).toISOString()).toBe('2026-12-20T06:30:00.000Z');
+
+    const ranked = rankCandidatePairs(
+      [
+        {
+          instructorId: 'i2',
+          instructorName: 'B',
+          instructorGender: 'male',
+          vehicleId: 'v2',
+          vehicleName: 'Car 2',
+          transmission: 'manual',
+        },
+        {
+          instructorId: 'i1',
+          instructorName: 'A',
+          instructorGender: 'female',
+          vehicleId: 'v1',
+          vehicleName: 'Car 1',
+          transmission: 'manual',
+        },
+      ],
+      {
+        primaryInstructorId: 'i1',
+        primaryVehicleId: 'v2',
+        instructorLoad: new Map([
+          ['i1', 5],
+          ['i2', 0],
+        ]),
+      },
+    );
+    expect(ranked[0]!.instructorId).toBe('i1');
+  });
+});
+
+describe('scheduling API (integration)', () => {
+  it('returns available slots and filters by woman instructor preference', async () => {
+    const res = await request(app)
+      .get(
+        `${API}/t/firstgear/scheduling/availability?date=2027-06-15&vehicleType=car&preferredInstructorGender=female`,
+      )
+      .set(ownerAuth)
+      .expect(200);
+    expect(res.body.slots.length).toBeGreaterThan(0);
+    expect(
+      res.body.slots.every(
+        (s: { suggestedInstructor: { gender: string } }) =>
+          s.suggestedInstructor.gender === 'female',
+      ),
+    ).toBe(true);
+  });
+
+  it('concurrent booking of the same slot produces exactly one 201 and the rest 409 SLOT_CONFLICT', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const l1 = await newLearner(p, ids.firstgear, 'Race Learner 1');
+    const l2 = await newLearner(p, ids.firstgear, 'Race Learner 2');
+    const l3 = await newLearner(p, ids.firstgear, 'Race Learner 3');
+
+    const startsAt = '2027-07-01T02:00:00.000Z';
+    const endsAt = '2027-07-01T02:45:00.000Z';
+
+    const results = await Promise.all(
+      [l1, l2, l3].map((learnerId) =>
+        request(app).post(`${API}/t/firstgear/lessons`).set(ownerAuth).send({
+          lessonType: 'trial',
+          learnerId,
+          instructorId: fg.instructors[0]!,
+          vehicleId: fg.cars[0]!,
+          startsAt,
+          endsAt,
+        }),
+      ),
+    );
+
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409]);
+    for (const r of results.filter((x) => x.status === 409)) {
+      expect(r.body.error.code).toBe('SLOT_CONFLICT');
+    }
+  });
+
+  it('supports idempotency key replay, day grid, start/complete, and cross-tenant isolation', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const learnerId = await newLearner(p, ids.firstgear, 'Lifecycle Learner');
+    const idemKey = `book-${Date.now()}`;
+    const payload = {
+      lessonType: 'trial',
+      learnerId,
+      instructorId: fg.instructors[0]!,
+      vehicleId: fg.cars[0]!,
+      startsAt: '2027-07-05T03:00:00.000Z',
+      endsAt: '2027-07-05T03:45:00.000Z',
+    };
+
+    const first = await request(app)
+      .post(`${API}/t/firstgear/lessons`)
+      .set(ownerAuth)
+      .set('Idempotency-Key', idemKey)
+      .send(payload)
+      .expect(201);
+
+    const replay = await request(app)
+      .post(`${API}/t/firstgear/lessons`)
+      .set(ownerAuth)
+      .set('Idempotency-Key', idemKey)
+      .send(payload)
+      .expect(201);
+    expect(replay.body.id).toBe(first.body.id);
+
+    // Cross-tenant cannot read
+    await request(app)
+      .get(`${API}/t/roadstar/lessons/${first.body.id}`)
+      .set(roadstarAuth)
+      .expect(404);
+
+    // Day grid includes it
+    const day = await request(app)
+      .get(`${API}/t/firstgear/scheduling/day?date=2027-07-05`)
+      .set(ownerAuth)
+      .expect(200);
+    expect(day.body.lessons.some((l: { id: string }) => l.id === first.body.id)).toBe(true);
+
+    // Instructor starts and completes lesson
+    const started = await request(app)
+      .post(`${API}/t/firstgear/lessons/${first.body.id}/start`)
+      .set(instructorAuth)
+      .send({ startOdometerKm: 1000 })
+      .expect(200);
+    expect(started.body.status).toBe('in_progress');
+
+    const completed = await request(app)
+      .post(`${API}/t/firstgear/lessons/${first.body.id}/complete`)
+      .set(instructorAuth)
+      .send({ endOdometerKm: 1012 })
+      .expect(200);
+    expect(completed.body.status).toBe('completed');
+  });
+
+  it('counts late cancellation for learner and allows staff waiver', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const startsAt = new Date(Date.now() + 1 * 3600_000).toISOString(); // 1h from now (< 3h cutoff)
+    const endsAt = new Date(Date.now() + 1.75 * 3600_000).toISOString();
+
+    const booked = await request(app)
+      .post(`${API}/t/firstgear/lessons`)
+      .set(ownerAuth)
+      .send({
+        lessonType: 'trial',
+        learnerId: fg.learner,
+        instructorId: fg.instructors[2]!,
+        vehicleId: fg.cars[2]!,
+        startsAt,
+        endsAt,
+      })
+      .expect(201);
+
+    const cancelled = await request(app)
+      .post(`${API}/t/firstgear/lessons/${booked.body.id}/cancel`)
+      .set(learnerAuth)
+      .send({ reason: 'learner_request' })
+      .expect(200);
+    expect(cancelled.body.status).toBe('late_cancelled');
+    expect(cancelled.body.cancellationActor).toBe('learner');
+
+    const waived = await request(app)
+      .post(`${API}/t/firstgear/lessons/${booked.body.id}/waive`)
+      .set(ownerAuth)
+      .send({ reason: 'Medical emergency' })
+      .expect(200);
+    expect(waived.body.consumptionWaived).toBe(true);
+  });
+
+  it('creates group class sessions and records attendance within capacity', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const course = (
+      await p.query<{ id: string }>(
+        `SELECT id FROM courses WHERE tenant_id = $1 AND code = 'CAR_LEARNER' LIMIT 1`,
+        [ids.firstgear],
+      )
+    ).rows[0]!;
+    const learnerId = await newLearner(p, ids.firstgear, 'Class Learner');
+    const enrollment = (
+      await p.query<{ id: string }>(
+        `INSERT INTO enrollments (tenant_id, learner_id, course_id, status, list_price_paise, extra_lesson_price_paise, enrolled_at)
+         VALUES ($1, $2, $3, 'active', 750000, 45000, now()) RETURNING id`,
+        [ids.firstgear, learnerId, course.id],
+      )
+    ).rows[0]!;
+
+    const cs = await request(app)
+      .post(`${API}/t/firstgear/class-sessions`)
+      .set(ownerAuth)
+      .send({
+        classType: 'road_signs',
+        title: 'Road Signs 101',
+        instructorId: fg.instructors[0]!,
+        startsAt: '2027-08-01T04:00:00.000Z',
+        endsAt: '2027-08-01T05:00:00.000Z',
+        capacity: 10,
+        location: 'Room A',
+      })
+      .expect(201);
+
+    const att = await request(app)
+      .put(`${API}/t/firstgear/class-sessions/${cs.body.id}/attendance`)
+      .set(ownerAuth)
+      .send({
+        entries: [{ learnerId, enrollmentId: enrollment.id, status: 'attended' }],
+      })
+      .expect(200);
+    expect(att.body.data.length).toBe(1);
+    expect(att.body.data[0].status).toBe('attended');
+  });
+});
