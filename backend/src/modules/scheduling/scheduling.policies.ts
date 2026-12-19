@@ -46,6 +46,12 @@ export function computeCancellationOutcome(args: {
   return { status: late ? 'late_cancelled' : 'cancelled', consumesCredit: late };
 }
 
+/** A new lesson cannot begin in the past (a few minutes of slack for a slow clock or a booking made as it starts). */
+export const PAST_GRACE_MINUTES = 5;
+export function isInThePast(startsAt: Date, now: Date): boolean {
+  return startsAt.getTime() < now.getTime() - PAST_GRACE_MINUTES * 60_000;
+}
+
 /** A lesson can be started a little early (the instructor is at the car) but not days ahead: payroll pays for what is taught. */
 export const EARLY_START_MINUTES = 30;
 export function canStartLessonNow(args: { startsAt: Date; now: Date }): boolean {

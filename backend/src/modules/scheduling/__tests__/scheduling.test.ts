@@ -267,6 +267,57 @@ describe('scheduling API (integration)', () => {
     setNowForTests(null);
   });
 
+  it('refuses a time that has already passed, for booking, moving and the free-times list', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const learnerId = await newLearner(p, ids.firstgear, 'Past Time Learner');
+    const yesterday = new Date(Date.now() - 86_400_000);
+    const at = (d: Date) => ({
+      startsAt: d.toISOString(),
+      endsAt: new Date(d.getTime() + 45 * 60_000).toISOString(),
+    });
+    const lesson = (d: Date) => ({
+      lessonType: 'trial',
+      learnerId,
+      instructorId: fg.instructors[0]!,
+      vehicleId: fg.cars[0]!,
+      ...at(d),
+    });
+
+    const refused = await request(app)
+      .post(`${API}/t/firstgear/lessons`)
+      .set(ownerAuth)
+      .send(lesson(yesterday))
+      .expect(422);
+    expect(refused.body.error.message).toMatch(/already passed/i);
+
+    // yesterday has no free times, even for staff
+    const free = await request(app)
+      .get(`${API}/t/firstgear/scheduling/availability`)
+      .query({
+        date: yesterday.toISOString().slice(0, 10),
+        learnerId,
+        lessonType: 'trial',
+        vehicleType: 'car',
+        durationMinutes: 45,
+      })
+      .set(ownerAuth)
+      .expect(200);
+    expect(free.body.slots).toEqual([]);
+
+    // a lesson that is booked cannot be moved back into the past
+    const booked = await request(app)
+      .post(`${API}/t/firstgear/lessons`)
+      .set(ownerAuth)
+      .send(lesson(new Date('2027-08-03T03:00:00.000Z')))
+      .expect(201);
+    await request(app)
+      .post(`${API}/t/firstgear/lessons/${booked.body.id}/move`)
+      .set(ownerAuth)
+      .send(at(yesterday))
+      .expect(422);
+  });
+
   it('counts late cancellation for learner and allows staff waiver', async () => {
     const p = await connectAs('platform');
     const fg = await pick(p, ids.firstgear);

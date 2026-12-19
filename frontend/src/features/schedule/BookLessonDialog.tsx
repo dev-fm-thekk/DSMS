@@ -64,7 +64,10 @@ export function BookLessonDialog({
   const { timezone, can } = useTenant();
   const [learnerId, setLearnerId] = useState(preset ?? '');
   const [enrollmentId, setEnrollmentId] = useState('');
-  const [day, setDay] = useState(date);
+  const today = businessDate(new Date(), timezone);
+  // opened from a day that has gone (the schedule can show past days): start from today instead
+  const [day, setDay] = useState(date < today ? today : date);
+  const past = !!day && day < today;
   const [lessonType, setLessonType] = useState<string>(initialType);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [pickup, setPickup] = useState(false);
@@ -96,7 +99,7 @@ export function BookLessonDialog({
   const chosenAddress =
     addressId || (addresses.find((a) => a.isDefaultPickup) ?? addresses[0])?.id || '';
 
-  const ready = trial ? !!learnerId : !!enrollmentId;
+  const ready = (trial ? !!learnerId : !!enrollmentId) && !past;
   const avail = useSchoolQuery<Availability>(
     [
       'availability',
@@ -251,7 +254,7 @@ export function BookLessonDialog({
           <TextField
             label="Day"
             type="date"
-            min={businessDate(new Date(), timezone)}
+            min={today}
             value={day}
             onChange={(v) => {
               setDay(v);
@@ -272,6 +275,11 @@ export function BookLessonDialog({
             />{' '}
             Pick the learner up from home
           </label>
+        )}
+        {past && (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            That day has already passed. Pick today or a later day.
+          </p>
         )}
         {ready && (
           <div>
