@@ -8,6 +8,10 @@ import { setSmsSender, consoleSms } from '@/integrations/sms';
 import { closeAll, connectAs, expectPgError, tenantIds } from '../helpers/db';
 import { API, bearer, expectStatus, phoneToken, staffToken, uniquePhone } from '../helpers/http';
 
+/** Today in the school's own calendar (India), not UTC: between 18:30 and midnight UTC the two differ. */
+const schoolDay = (daysAgo = 0): string =>
+  new Date(Date.now() - daysAgo * 86_400_000 + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
 let app: Express;
 let ids: { firstgear: string; roadstar: string };
 let staff: string; // office_staff
@@ -143,7 +147,7 @@ describe('the course invoice', () => {
       taxTreatment: 'taxable',
       lineTotalPaise: 350_000,
     });
-    expect(inv.issueDate).toBe(new Date().toISOString().slice(0, 10));
+    expect(inv.issueDate).toBe(schoolDay());
     expect(inv.dueDate).toBe(inv.issueDate);
     // the total of the parts is the total
     expect(inv.taxableValuePaise + inv.cgstPaise + inv.sgstPaise + inv.roundOffPaise).toBe(
@@ -561,7 +565,7 @@ describe('recording payments', () => {
       await expectStatus(get(staff, `/payments?learnerId=${learner.id}&method=upi`), 200)
     ).body;
     expect(upi.data).toHaveLength(1);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = schoolDay();
     expect(
       (
         await expectStatus(
@@ -674,7 +678,7 @@ describe('what is owed', () => {
 
   it('an invoice with no schedule is due on its due date, and ages from there', async () => {
     const l = await newLearner();
-    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const day = (n: number) => schoolDay(n);
     const make = (due: string) =>
       expectStatus(
         post(staff, '/invoices', {

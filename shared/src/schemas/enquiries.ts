@@ -273,6 +273,10 @@ export const publicEnquirySchema = z.object({
 export type PublicEnquiryInput = z.infer<typeof publicEnquirySchema>;
 export const publicEnquiryResponseSchema = z.object({ message: z.string(), reference: z.string() });
 
+/** Body of "make a learner": leave out to create a new one, or name a learner the school already has (same person). */
+export const enquiryLearnerRequestSchema = z.object({ learnerId: z.uuid().optional() });
+export type EnquiryLearnerRequest = z.infer<typeof enquiryLearnerRequestSchema>;
+
 /** Result of "create the learner from this enquiry". `created: false` = it already had one. */
 export const enquiryLearnerLinkSchema = z.object({ learnerId: z.uuid(), created: z.boolean() });
 export type EnquiryLearnerLink = z.infer<typeof enquiryLearnerLinkSchema>;

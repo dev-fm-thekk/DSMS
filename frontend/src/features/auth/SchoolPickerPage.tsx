@@ -30,11 +30,16 @@ export function SchoolPickerPage() {
 
   return (
     <div className="mx-auto max-w-lg p-5">
-      <PageHeader title="Choose a school" subtitle={user ? `Signed in as ${user.fullName}` : undefined} />
+      <PageHeader
+        title="Choose a school"
+        subtitle={user ? `Signed in as ${user.fullName}` : undefined}
+      />
       {error && <ErrorState message={error} />}
       {memberships.length === 0 && (
         <Card>
-          <p className="text-sm text-slate-600">You do not belong to any school yet. Ask your school to invite you.</p>
+          <p className="text-sm text-slate-600">
+            You do not belong to any school yet. Ask your school to invite you.
+          </p>
         </Card>
       )}
       <ul className="space-y-2">

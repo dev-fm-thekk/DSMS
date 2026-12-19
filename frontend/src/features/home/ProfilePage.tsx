@@ -18,10 +18,16 @@ export function ProfilePage() {
         <Card>
           <p className="text-lg font-medium">{me.user.fullName}</p>
           <p className="text-sm text-slate-600">{me.user.phone ?? me.user.email}</p>
-          <p className="mt-1 text-sm text-slate-600">{me.tenant.profile?.displayName ?? me.tenant.name}: {me.roles.map(humanize).join(', ')}</p>
+          <p className="mt-1 text-sm text-slate-600">
+            {me.tenant.profile?.displayName ?? me.tenant.name}: {me.roles.map(humanize).join(', ')}
+          </p>
         </Card>
         {memberships.length > 1 && (
-          <Link to="/schools" className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-sm font-medium" aria-label={`Switch school (now ${slug})`}>
+          <Link
+            to="/schools"
+            className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-sm font-medium"
+            aria-label={`Switch school (now ${slug})`}
+          >
             Switch school
           </Link>
         )}

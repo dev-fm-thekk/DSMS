@@ -20,7 +20,11 @@ export function useTenant(): TenantCtx {
   return ctx;
 }
 
-export const buildTenantContext = (slug: string, me: TenantMe, experience: Experience): TenantCtx => ({
+export const buildTenantContext = (
+  slug: string,
+  me: TenantMe,
+  experience: Experience,
+): TenantCtx => ({
   slug,
   me,
   experience,
@@ -34,7 +38,12 @@ type Query = Record<string, string | number | boolean | null | undefined>;
  * Read from the current school. The query key starts with the school's address (so schools never share cached data),
  * and the path is relative to the school: `useSchoolQuery(['invoices'], '/invoices', { limit: 20 })`.
  */
-export function useSchoolQuery<T>(key: readonly unknown[], path: string, query?: Query, opts: { enabled?: boolean } = {}): UseQueryResult<T> {
+export function useSchoolQuery<T>(
+  key: readonly unknown[],
+  path: string,
+  query?: Query,
+  opts: { enabled?: boolean } = {},
+): UseQueryResult<T> {
   const { slug } = useTenant();
   return useQuery({
     queryKey: [slug, ...key, query ?? null],

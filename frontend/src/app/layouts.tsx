@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet } from 'react-router';
 import { useSession } from '@/lib/session';
 import { logout } from '@/lib/auth';
 import { CommandSearch } from '@/features/search/CommandSearch';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { PlanBanner } from '@/features/tenant/Banners';
 import { useTenant } from '@/features/tenant/TenantContext';
 import { MOBILE_TABS, STAFF_NAV, type NavItem } from './nav';
@@ -47,7 +48,13 @@ export function StaffLayout({ children }: { children: ReactNode }) {
   const nav = (
     <nav aria-label="Main" className="flex flex-col gap-1 p-3">
       {items.map((i) => (
-        <NavLink key={i.to} to={`/t/${slug}/${i.to}`} end={i.end} className={linkClass} onClick={() => setMenuOpen(false)}>
+        <NavLink
+          key={i.to}
+          to={`/t/${slug}/${i.to}`}
+          end={i.end}
+          className={linkClass}
+          onClick={() => setMenuOpen(false)}
+        >
           <i.icon className="size-5 shrink-0" aria-hidden />
           {i.label}
         </NavLink>
@@ -65,8 +72,17 @@ export function StaffLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button aria-label="Close menu" className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
+        <div
+          className="fixed inset-0 z-40 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+        >
+          <button
+            aria-label="Close menu"
+            className="absolute inset-0 bg-slate-900/40"
+            onClick={() => setMenuOpen(false)}
+          />
           <aside className="absolute inset-y-0 left-0 w-64 overflow-y-auto bg-white shadow-xl">
             <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
               <SchoolName />
@@ -81,7 +97,11 @@ export function StaffLayout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200 bg-white px-3 safe-top">
-          <button aria-label="Open menu" className="rounded p-2 hover:bg-slate-100 md:hidden" onClick={() => setMenuOpen(true)}>
+          <button
+            aria-label="Open menu"
+            className="rounded p-2 hover:bg-slate-100 md:hidden"
+            onClick={() => setMenuOpen(true)}
+          >
             <Menu className="size-5" />
           </button>
           <button
@@ -90,14 +110,25 @@ export function StaffLayout({ children }: { children: ReactNode }) {
           >
             <Search className="size-4" aria-hidden />
             <span className="flex-1">Find a learner</span>
-            <kbd className="hidden rounded border border-slate-300 px-1.5 text-xs md:inline">Ctrl K</kbd>
+            <kbd className="hidden rounded border border-slate-300 px-1.5 text-xs md:inline">
+              Ctrl K
+            </kbd>
           </button>
           <div className="ml-auto flex items-center gap-1">
-            <Link to={`/t/${slug}/profile`} className="hidden rounded-lg px-2 py-1 text-right text-xs leading-tight text-slate-600 hover:bg-slate-100 sm:block">
+            <NotificationBell />
+            <Link
+              to={`/t/${slug}/profile`}
+              className="hidden rounded-lg px-2 py-1 text-right text-xs leading-tight text-slate-600 hover:bg-slate-100 sm:block"
+            >
               <span className="block font-medium text-slate-800">{user?.fullName}</span>
               <span>{me.roles.join(', ').replaceAll('_', ' ')}</span>
             </Link>
-            <button aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" onClick={() => void logout()}>
+            <button
+              aria-label="Sign out"
+              title="Sign out"
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              onClick={() => void logout()}
+            >
               <LogOut className="size-5" />
             </button>
           </div>
@@ -116,18 +147,25 @@ export function MobileLayout({ children }: { children: ReactNode }) {
   const tabs: NavItem[] = MOBILE_TABS[experience as Exclude<Experience, 'staff'>] ?? [];
   return (
     <div className="mx-auto flex min-h-screen max-w-xl flex-col bg-slate-50">
-      <header className="sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white px-4 safe-top">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 safe-top">
         <SchoolName />
+        <NotificationBell />
       </header>
       <main className="flex-1 p-4 pb-24">{children}</main>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl border-t border-slate-200 bg-white safe-bottom">
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl border-t border-slate-200 bg-white safe-bottom"
+      >
         {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={`/t/${slug}/${t.to}`}
             end={t.end}
             className={({ isActive }) =>
-              clsx('flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium', isActive ? 'text-brand' : 'text-slate-500')
+              clsx(
+                'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium',
+                isActive ? 'text-brand' : 'text-slate-500',
+              )
             }
           >
             <t.icon className="size-5" aria-hidden />
@@ -153,7 +191,11 @@ export function PlatformLayout() {
         </Link>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <span className="hidden text-slate-300 sm:inline">{user?.fullName}</span>
-          <button aria-label="Sign out" className="rounded p-2 hover:bg-slate-700" onClick={() => void logout()}>
+          <button
+            aria-label="Sign out"
+            className="rounded p-2 hover:bg-slate-700"
+            onClick={() => void logout()}
+          >
             <LogOut className="size-5" />
           </button>
         </div>

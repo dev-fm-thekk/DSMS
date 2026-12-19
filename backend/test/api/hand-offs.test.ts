@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '@/app';
+import { setNowForTests } from '@/core/clock';
 import { closeDb } from '@/db/client';
 import { DEV_USERS } from '@/db/seed/dev-credentials';
 import { setSmsSender, consoleSms } from '@/integrations/sms';
@@ -32,6 +33,7 @@ beforeAll(async () => {
     course[c.code] = c;
 });
 afterAll(async () => {
+  setNowForTests(null);
   setSmsSender(consoleSms);
   await closeAll();
   await closeDb();
@@ -107,6 +109,7 @@ describe('a lesson that is charged on its own is invoiced when it is taken', () 
       [],
     );
 
+    setNowForTests(new Date('2027-09-07T02:55:00.000Z')); // just before it
     await expectStatus(
       post(`/lessons/${booked.id}/start`, { startOdometerKm: 1000 }, instructorToken),
       200,
@@ -172,6 +175,7 @@ describe('a trial lesson moves its enquiry along', () => {
       'trial_scheduled',
     );
 
+    setNowForTests(new Date('2027-09-08T02:55:00.000Z'));
     await expectStatus(
       post(`/lessons/${trial.id}/start`, { startOdometerKm: 2000 }, instructorToken),
       200,

@@ -7,6 +7,7 @@ import {
   rescaleInstallments,
   settleInstallments,
 } from '@/modules/enrollments';
+import { can } from '@dsms/shared';
 import { registerTimelineSource } from '@/modules/learners';
 import * as repo from './billing.repository';
 import { createIssuedInvoice, today } from './invoices.service';
@@ -87,6 +88,8 @@ export function registerBillingTimeline(): void {
   if (timelineRegistered) return;
   timelineRegistered = true;
   registerTimelineSource(async (tx, actor, learner) => {
+    // money is for people who may see invoices (staff, the learner, their parents), not for instructors
+    if (!can(actor.roles, 'invoice:read')) return [];
     const t = actor.tenantId;
     const events: {
       at: string;

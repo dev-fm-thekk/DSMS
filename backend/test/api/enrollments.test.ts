@@ -17,6 +17,10 @@ import {
   uniquePhone,
 } from '../helpers/http';
 
+/** Today in the school's own calendar (India), not UTC: between 18:30 and midnight UTC the two differ. */
+const schoolDay = (daysAgo = 0): string =>
+  new Date(Date.now() - daysAgo * 86_400_000 + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
 let app: Express;
 let ids: { firstgear: string; roadstar: string };
 let staff: string; // office_staff
@@ -847,7 +851,7 @@ describe('activation', () => {
     const res = await expectStatus(post(staff, `/${s.enrollment.id}/activate`), 200);
     expect(res.body).toMatchObject({ status: 'active' });
     expect(res.body.enrolledAt).toBeTruthy();
-    expect(res.body.startsOn).toBe(new Date().toISOString().slice(0, 10));
+    expect(res.body.startsOn).toBe(schoolDay());
     if (course.CAR_LEARNER!.validityDays)
       expect(res.body.validUntil).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(res.body.installments[0]).toMatchObject({ status: 'due' });

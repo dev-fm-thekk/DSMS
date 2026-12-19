@@ -10,8 +10,18 @@ export interface Column<T> {
 }
 
 /** A plain table that scrolls sideways on a phone. Sorting and paging are the caller's job (the API does them). */
-export function DataTable<T>({ columns, rows, rowKey, empty = 'Nothing here yet.', onRowClick }: {
-  columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; empty?: string; onRowClick?: (row: T) => void;
+export function DataTable<T>({
+  columns,
+  rows,
+  rowKey,
+  empty = 'Nothing here yet.',
+  onRowClick,
+}: {
+  columns: Column<T>[];
+  rows: T[];
+  rowKey: (row: T) => string;
+  empty?: string;
+  onRowClick?: (row: T) => void;
 }) {
   if (rows.length === 0) return <EmptyState title={empty} />;
   return (
@@ -20,7 +30,11 @@ export function DataTable<T>({ columns, rows, rowKey, empty = 'Nothing here yet.
         <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
           <tr>
             {columns.map((c) => (
-              <th key={c.header} scope="col" className={clsx('px-3 py-2 font-medium', c.align === 'right' && 'text-right')}>
+              <th
+                key={c.header}
+                scope="col"
+                className={clsx('px-3 py-2 font-medium', c.align === 'right' && 'text-right')}
+              >
                 {c.header}
               </th>
             ))}
@@ -34,7 +48,14 @@ export function DataTable<T>({ columns, rows, rowKey, empty = 'Nothing here yet.
               className={clsx(onRowClick && 'cursor-pointer hover:bg-slate-50')}
             >
               {columns.map((c) => (
-                <td key={c.header} className={clsx('px-3 py-2', c.align === 'right' && 'text-right tabular-nums', c.className)}>
+                <td
+                  key={c.header}
+                  className={clsx(
+                    'px-3 py-2',
+                    c.align === 'right' && 'text-right tabular-nums',
+                    c.className,
+                  )}
+                >
                   {c.cell(r)}
                 </td>
               ))}

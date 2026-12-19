@@ -49,9 +49,17 @@ export function TenantRoute() {
     };
   }, [slug, ready]);
 
-  const me = useQuery({ queryKey: [slug, 'me'], queryFn: () => api.get<TenantMe>(`/t/${slug}/me`), enabled: ready, staleTime: 5 * 60_000 });
+  const me = useQuery({
+    queryKey: [slug, 'me'],
+    queryFn: () => api.get<TenantMe>(`/t/${slug}/me`),
+    enabled: ready,
+    staleTime: 5 * 60_000,
+  });
   useBrand(me.data?.tenant.profile?.brandColour);
-  const ctx = useMemo(() => (me.data ? buildTenantContext(slug, me.data, experienceFor(me.data.roles)) : null), [me.data, slug]);
+  const ctx = useMemo(
+    () => (me.data ? buildTenantContext(slug, me.data, experienceFor(me.data.roles)) : null),
+    [me.data, slug],
+  );
 
   if (noAccess)
     return (
@@ -65,8 +73,14 @@ export function TenantRoute() {
       </div>
     );
   if (!ready || me.isPending) return <Spinner label="Opening your school" />;
-  if (me.isError || !ctx) return <div className="p-6"><ErrorState message="Could not open this school." onRetry={() => void me.refetch()} /></div>;
-  if (ctx.me.tenant.status === 'suspended' || ctx.me.tenant.status === 'cancelled') return <SuspendedNotice name={ctx.me.tenant.name} status={ctx.me.tenant.status} />;
+  if (me.isError || !ctx)
+    return (
+      <div className="p-6">
+        <ErrorState message="Could not open this school." onRetry={() => void me.refetch()} />
+      </div>
+    );
+  if (ctx.me.tenant.status === 'suspended' || ctx.me.tenant.status === 'cancelled')
+    return <SuspendedNotice name={ctx.me.tenant.name} status={ctx.me.tenant.status} />;
 
   const Layout = ctx.experience === 'staff' ? StaffLayout : MobileLayout;
   return (

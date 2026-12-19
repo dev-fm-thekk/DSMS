@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { Button, Card, Field, Input } from '@/components/ui';
 import { loginWithPassword, requestOtp, verifyOtp } from '@/lib/auth';
 import { errorText } from '@/lib/query';
@@ -24,14 +24,26 @@ export function LoginPage() {
         <p className="text-sm text-slate-500">Sign in to your school</p>
       </div>
       <Card className="space-y-4">
-        <div role="tablist" aria-label="Sign-in method" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium">
-          {([['staff', 'Email and password'], ['phone', 'Phone and code']] as const).map(([m, label]) => (
+        <div
+          role="tablist"
+          aria-label="Sign-in method"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium"
+        >
+          {(
+            [
+              ['staff', 'Email and password'],
+              ['phone', 'Phone and code'],
+            ] as const
+          ).map(([m, label]) => (
             <button
               key={m}
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={clsx('min-h-10 rounded-md', mode === m ? 'bg-white shadow-sm' : 'text-slate-600')}
+              className={clsx(
+                'min-h-10 rounded-md',
+                mode === m ? 'bg-white shadow-sm' : 'text-slate-600',
+              )}
             >
               {label}
             </button>
@@ -39,6 +51,12 @@ export function LoginPage() {
         </div>
         {mode === 'staff' ? <PasswordForm onDone={done} /> : <PhoneForm onDone={done} />}
       </Card>
+      <p className="text-center text-sm text-slate-600">
+        Running a driving school?{' '}
+        <Link to="/signup" className="text-brand underline">
+          Start your free trial
+        </Link>
+      </p>
     </div>
   );
 }
@@ -64,9 +82,29 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   }
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+      <Field label="Email">
+        {(id) => (
+          <Input
+            id={id}
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        )}
+      </Field>
       <Field label="Password" error={error}>
-        {(id) => <Input id={id} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
+        {(id) => (
+          <Input
+            id={id}
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        )}
       </Field>
       <Button type="submit" loading={busy} className="w-full">
         Sign in
@@ -113,7 +151,18 @@ function PhoneForm({ onDone }: { onDone: () => void }) {
     return (
       <form onSubmit={send} className="space-y-3">
         <Field label="Mobile number" hint="We will text you a 6-digit code." error={error}>
-          {(id) => <Input id={id} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" required value={phone} onChange={(e) => setPhone(e.target.value)} />}
+          {(id) => (
+            <Input
+              id={id}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="98765 43210"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          )}
         </Field>
         <Button type="submit" loading={busy} className="w-full">
           Send code
@@ -125,13 +174,32 @@ function PhoneForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={verify} className="space-y-3">
       <Field label={`Code sent to ${phone}`} error={error}>
         {(id) => (
-          <Input id={id} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value)} className="text-center text-xl tracking-[0.4em]" />
+          <Input
+            id={id}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="\d{6}"
+            maxLength={6}
+            required
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="text-center text-xl tracking-[0.4em]"
+          />
         )}
       </Field>
       <Button type="submit" loading={busy} className="w-full">
         Verify and sign in
       </Button>
-      <button type="button" className="w-full text-sm text-slate-600 underline" onClick={() => { setSent(false); setCode(''); setError(null); }}>
+      <button
+        type="button"
+        className="w-full text-sm text-slate-600 underline"
+        onClick={() => {
+          setSent(false);
+          setCode('');
+          setError(null);
+        }}
+      >
         Use a different number
       </button>
     </form>

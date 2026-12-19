@@ -19,8 +19,12 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => useInstallStore.setState({ event: null }));
 }
 
-const standalone = () => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
-const isIos = () => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true);
+const isIos = () =>
+  typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 export function useInstall() {
   const event = useInstallStore((s) => s.event);
@@ -58,17 +62,27 @@ export function InstallBanner() {
     }
   };
   return (
-    <div role="region" aria-label="Install the app" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg md:bottom-4 md:left-auto md:mr-4">
+    <div
+      role="region"
+      aria-label="Install the app"
+      className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg md:bottom-4 md:left-auto md:mr-4"
+    >
       <Download className="size-5 shrink-0 text-brand" aria-hidden />
       <p className="flex-1 text-sm">
-        {canInstall ? 'Install the app for quick access, even with a weak signal.' : 'To install: tap Share, then "Add to Home Screen".'}
+        {canInstall
+          ? 'Install the app for quick access, even with a weak signal.'
+          : 'To install: tap Share, then "Add to Home Screen".'}
       </p>
       {canInstall && (
         <Button size="sm" onClick={() => void prompt()}>
           Install
         </Button>
       )}
-      <button aria-label="Not now" onClick={dismiss} className="rounded p-1 text-slate-500 hover:bg-slate-100">
+      <button
+        aria-label="Not now"
+        onClick={dismiss}
+        className="rounded p-1 text-slate-500 hover:bg-slate-100"
+      >
         <X className="size-4" />
       </button>
     </div>

@@ -594,12 +594,19 @@ describe('logins for learners and parents', () => {
     expect(mineNow.body.learners).toHaveLength(0);
   });
 
-  it('instructors can look learners up but not change them', async () => {
+  it('instructors see only the learners they teach, and cannot change any', async () => {
+    // Aarav has no lesson with this instructor, so the instructor cannot find or open him
     const res = await expectStatus(
       request(app).get(url('firstgear')).query({ q: 'Aarav' }).set(bearer(instructor)),
       200,
     );
-    expect(res.body.data.map((x: { id: string }) => x.id)).toContain(aaravId);
+    expect(res.body.data.map((x: { id: string }) => x.id)).not.toContain(aaravId);
+    await expectStatus(
+      request(app)
+        .get(url('firstgear', `/${aaravId}`))
+        .set(bearer(instructor)),
+      404,
+    );
     expect(
       (await request(app).post(url('firstgear')).set(bearer(instructor)).send(newLearner())).status,
     ).toBe(403);

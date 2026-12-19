@@ -1,4 +1,4 @@
-import type { AuthSession, TenantSession } from '@dsms/shared';
+import type { AuthSession, MembershipSummary, TenantSession } from '@dsms/shared';
 import { api, renewSession, setExpiryHandler } from './api';
 import { queryClient } from './query';
 import { lastSlug, rememberSlug, useSession } from './session';
@@ -6,13 +6,17 @@ import { wipeApiCaches } from '@/pwa/caches';
 
 let booted: Promise<void> | null = null;
 
+/** The school named in the page address (/t/firstgear/...), if any. */
+const slugInAddress = (): string | null =>
+  /^\/t\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
+
 /**
  * On page load: try to get back in with the refresh cookie (first with the last-used school, then without it).
  * Runs once, however many times React asks (in development it renders everything twice).
  */
 export function bootstrap(): Promise<void> {
   booted ??= (async () => {
-    const slug = lastSlug();
+    const slug = slugInAddress() ?? lastSlug();
     const withSchool = slug ? await renewSession(slug) : false;
     const ok = withSchool || (await renewSession(null));
     if (slug && !withSchool) rememberSlug(null); // a school the person no longer belongs to (or that is gone): forget it
@@ -21,7 +25,10 @@ export function bootstrap(): Promise<void> {
   return booted;
 }
 
-const adopt = (s: AuthSession) => useSession.getState().signIn({ accessToken: s.accessToken, user: s.user, memberships: s.memberships });
+const adopt = (s: AuthSession) =>
+  useSession
+    .getState()
+    .signIn({ accessToken: s.accessToken, user: s.user, memberships: s.memberships });
 
 export async function loginWithPassword(email: string, password: string): Promise<AuthSession> {
   const s = await api.post<AuthSession>('/auth/login', { email, password });
@@ -29,7 +36,8 @@ export async function loginWithPassword(email: string, password: string): Promis
   return s;
 }
 
-export const requestOtp = (phone: string) => api.post<{ message: string }>('/auth/otp/request', { phone });
+export const requestOtp = (phone: string) =>
+  api.post<{ message: string }>('/auth/otp/request', { phone });
 
 export async function verifyOtp(phone: string, code: string): Promise<AuthSession> {
   const s = await api.post<AuthSession>('/auth/otp/verify', { phone, code });
@@ -47,12 +55,13 @@ export async function openSchool(slug: string): Promise<void> {
 
 /** Move to another school the person belongs to. Everything cached for the old one is thrown away. */
 export async function switchSchool(slug: string): Promise<boolean> {
+  // Throw away the old school's cached data BEFORE asking for the new session. The moment the new session is stored the
+  // screen starts loading the new school; clearing afterwards would wipe those requests half way and leave the page
+  // waiting forever.
+  queryClient.clear();
+  await wipeApiCaches();
   const ok = await renewSession(slug);
-  if (ok) {
-    queryClient.clear();
-    await wipeApiCaches();
-    rememberSlug(slug);
-  }
+  if (ok) rememberSlug(slug);
   return ok;
 }
 
@@ -77,3 +86,19 @@ export function forget(): void {
 setExpiryHandler(() => {
   forget();
 });
+
+/** A brand-new school: the owner is signed in straight away and lands in the new school. */
+export async function signupSchool(input: object): Promise<string> {
+  const s = await api.post<AuthSession & { tenant?: MembershipSummary }>('/public/signup', input);
+  if (!s.tenant)
+    throw new Error('The school was created but you were not signed in. Please sign in.');
+  queryClient.clear();
+  useSession.getState().signIn({
+    accessToken: s.accessToken,
+    user: s.user,
+    memberships: s.memberships,
+    tenant: s.tenant,
+  });
+  rememberSlug(s.tenant.slug);
+  return s.tenant.slug;
+}

@@ -69,7 +69,15 @@ describe('the practice-test question bank', () => {
 
   it('a question missing from an older database is added without touching the others', async () => {
     const admin = await connectAs('platform');
-    const victim = PLATFORM_QUESTIONS[PLATFORM_QUESTIONS.length - 1]!;
+    // other test files answer practice questions at the same time: take one nobody has answered
+    const free = await admin.query(
+      `SELECT q.question_text FROM questions q
+       WHERE q.tenant_id IS NULL AND q.question_text = ANY($1)
+         AND NOT EXISTS (SELECT 1 FROM practice_attempt_answers a WHERE a.question_id = q.id)
+       LIMIT 1`,
+      [PLATFORM_QUESTIONS.map((q) => q.text)],
+    );
+    const victim = { text: free.rows[0].question_text as string };
     await admin.query(
       `DELETE FROM question_options WHERE question_id IN (SELECT id FROM questions WHERE tenant_id IS NULL AND question_text = $1)`,
       [victim.text],

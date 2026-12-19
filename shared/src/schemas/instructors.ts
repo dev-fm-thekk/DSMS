@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { enumValues } from '../enums';
 import {
+  emailSchema,
+  phoneInputSchema,
   dateSchema,
   idSchema,
   isoDateTimeSchema,
@@ -21,19 +23,33 @@ export const listInstructorsQuerySchema = paginationQuerySchema.extend({
   gender: genderSchema.optional(),
 });
 
-export const createInstructorSchema = z.object({
-  userId: idSchema,
-  employeeCode: z.string().trim().min(1).max(20),
-  gender: genderSchema,
-  drivingLicenceNumber: z.string().trim().min(3).max(20),
-  drivingLicenceExpiresOn: dateSchema,
-  instructorCertificateNo: z.string().trim().max(30).optional(),
-  employmentType: employmentTypeSchema.default('full_time'),
-  joinedOn: dateSchema,
-  bio: z.string().trim().max(1000).optional(),
-  vehicleTypes: z.array(vehicleTypeSchema).min(1),
-  hourlyRatePaise: paiseSchema.positive().optional(),
-});
+export const createInstructorSchema = z
+  .object({
+    /** an existing member of the school; or send `person` to add someone new */
+    userId: idSchema.optional(),
+    /** a new person: they get a login to this school (phone + one-time code) with the instructor role */
+    person: z
+      .object({
+        fullName: z.string().trim().min(2).max(120),
+        phone: phoneInputSchema,
+        email: emailSchema.optional(),
+      })
+      .optional(),
+    employeeCode: z.string().trim().min(1).max(20),
+    gender: genderSchema,
+    drivingLicenceNumber: z.string().trim().min(3).max(20),
+    drivingLicenceExpiresOn: dateSchema,
+    instructorCertificateNo: z.string().trim().max(30).optional(),
+    employmentType: employmentTypeSchema.default('full_time'),
+    joinedOn: dateSchema,
+    bio: z.string().trim().max(1000).optional(),
+    vehicleTypes: z.array(vehicleTypeSchema).min(1),
+    hourlyRatePaise: paiseSchema.positive().optional(),
+  })
+  .refine((v) => Boolean(v.userId) !== Boolean(v.person), {
+    message: 'Send either userId or person.',
+    path: ['person'],
+  });
 
 export const updateInstructorSchema = z.object({
   gender: genderSchema.optional(),

@@ -6,6 +6,7 @@ import { emitOutboxEvent } from '@/core/events';
 import { assertPlanLimit } from '@/core/tenancy/limits';
 import { resolveOwnInstructorId } from '@/core/tenancy/settings';
 import { buildPage, decodeOffsetCursor } from '@/core/http/pagination';
+import { inviteMember } from '@/modules/auth';
 import { createNotification } from '@/modules/notifications';
 import * as repo from './instructors.repository';
 
@@ -105,8 +106,10 @@ export async function getInstructor(
 export async function createInstructor(
   tenantId: string,
   actorId: string,
+  school: { name: string; slug: string },
   input: {
-    userId: string;
+    userId?: string;
+    person?: { fullName: string; phone: string; email?: string };
     employeeCode: string;
     gender: string;
     drivingLicenceNumber: string;
@@ -119,26 +122,46 @@ export async function createInstructor(
     hourlyRatePaise?: number;
   },
 ) {
+  let userId = input.userId;
+  if (!userId && input.person) {
+    // check the plan first, so a school over its limit does not leave a stray login behind
+    await withTenant(tenantId, (tx) => assertPlanLimit(tx, 'max_instructors'), { userId: actorId });
+    userId = (
+      await inviteMember({
+        tenantId,
+        schoolName: school.name,
+        schoolSlug: school.slug,
+        fullName: input.person.fullName,
+        phone: input.person.phone,
+        email: input.person.email,
+        role: 'instructor',
+        invitedBy: actorId,
+      })
+    ).userId;
+  }
+  if (!userId) throw new AppError('VALIDATION_ERROR', { message: 'Send either userId or person.' });
+  const { userId: _ignored, person: _person, ...rest } = input;
+  const data = { ...rest, userId };
   return withTenant(
     tenantId,
     async (tx) => {
       await assertPlanLimit(tx, 'max_instructors');
-      const user = await repo.findMemberUser(tx, input.userId);
+      const user = await repo.findMemberUser(tx, data.userId);
       if (!user) {
         throw new AppError('VALIDATION_ERROR', {
           message: 'userId must be an active member of this school.',
         });
       }
-      const created = await repo.insertInstructor(tx, { tenantId, actorId, ...input });
+      const created = await repo.insertInstructor(tx, { tenantId, actorId, ...data });
       const id = created!.id;
-      await repo.replaceQualifications(tx, tenantId, id, input.vehicleTypes);
-      await repo.ensureInstructorRole(tx, tenantId, input.userId, actorId);
-      if (input.hourlyRatePaise) {
+      await repo.replaceQualifications(tx, tenantId, id, data.vehicleTypes);
+      await repo.ensureInstructorRole(tx, tenantId, data.userId, actorId);
+      if (data.hourlyRatePaise) {
         await repo.insertPayRate(tx, {
           tenantId,
           instructorId: id,
-          hourlyRatePaise: input.hourlyRatePaise,
-          effectiveFrom: input.joinedOn,
+          hourlyRatePaise: data.hourlyRatePaise,
+          effectiveFrom: data.joinedOn,
           actorId,
         });
       }
@@ -148,7 +171,7 @@ export async function createInstructor(
         action: 'create',
         entityType: 'instructor',
         entityId: id,
-        changes: { employeeCode: input.employeeCode, vehicleTypes: input.vehicleTypes },
+        changes: { employeeCode: data.employeeCode, vehicleTypes: data.vehicleTypes },
       });
       const row = await repo.findInstructorById(tx, id);
       return toInstructorDto(row!);

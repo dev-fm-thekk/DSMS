@@ -28,7 +28,8 @@ export const BASE = '/api/v1';
 
 const withQuery = (path: string, query?: Query): string => {
   const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
+  for (const [k, v] of Object.entries(query ?? {}))
+    if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
   const qs = params.toString();
   return `${BASE}${path}${qs ? `?${qs}` : ''}`;
 };
@@ -51,7 +52,12 @@ async function doRenew(slug: string | null): Promise<boolean> {
     });
     if (!res.ok) return false;
     const r = (await res.json()) as RefreshResponse;
-    useSession.getState().signIn({ accessToken: r.accessToken, user: r.user, memberships: r.memberships, tenant: r.tenant ?? null });
+    useSession.getState().signIn({
+      accessToken: r.accessToken,
+      user: r.user,
+      memberships: r.memberships,
+      tenant: r.tenant ?? null,
+    });
     return true;
   } catch {
     return false;
@@ -79,7 +85,8 @@ export async function renewSession(slug?: string | null): Promise<boolean> {
 }
 
 async function toError(res: Response): Promise<ApiError> {
-  let body: { error?: { code?: string; message?: string; details?: unknown; requestId?: string } } = {};
+  let body: { error?: { code?: string; message?: string; details?: unknown; requestId?: string } } =
+    {};
   try {
     body = await res.json();
   } catch {
@@ -89,7 +96,10 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(
     res.status,
     e?.code ?? (res.status >= 500 ? 'INTERNAL' : 'ERROR'),
-    e?.message ?? (res.status >= 500 ? 'Something went wrong on our side. Please try again.' : `The request failed (${res.status}).`),
+    e?.message ??
+      (res.status >= 500
+        ? 'Something went wrong on our side. Please try again.'
+        : `The request failed (${res.status}).`),
     e?.details,
     e?.requestId,
   );
@@ -141,17 +151,25 @@ export async function fileUrl(path: string, query?: Query): Promise<string> {
 }
 
 export const api = {
-  get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>(path, { query, signal }),
-  post: <T>(path: string, body: unknown = {}, o: RequestOptions = {}) => request<T>(path, { ...o, method: 'POST', body }),
-  patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body }),
+  get: <T>(path: string, query?: Query, signal?: AbortSignal) =>
+    request<T>(path, { query, signal }),
+  post: <T>(path: string, body: unknown = {}, o: RequestOptions = {}) =>
+    request<T>(path, { ...o, method: 'POST', body }),
+  patch: <T>(path: string, body: unknown, o: RequestOptions = {}) =>
+    request<T>(path, { ...o, method: 'PATCH', body }),
+  put: <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body }),
   del: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 
 /** Paths inside one school: `school('firstgear').get('/invoices')`. */
 export const school = (slug: string) => ({
-  get: <T>(path: string, query?: Query, signal?: AbortSignal) => api.get<T>(`/t/${slug}${path}`, query, signal),
-  post: <T>(path: string, body: unknown = {}, o: RequestOptions = {}) => api.post<T>(`/t/${slug}${path}`, body, o),
-  patch: <T>(path: string, body: unknown) => api.patch<T>(`/t/${slug}${path}`, body),
+  get: <T>(path: string, query?: Query, signal?: AbortSignal) =>
+    api.get<T>(`/t/${slug}${path}`, query, signal),
+  post: <T>(path: string, body: unknown = {}, o: RequestOptions = {}) =>
+    api.post<T>(`/t/${slug}${path}`, body, o),
+  patch: <T>(path: string, body: unknown, o?: RequestOptions) =>
+    api.patch<T>(`/t/${slug}${path}`, body, o),
+  put: <T>(path: string, body: unknown) => api.put<T>(`/t/${slug}${path}`, body),
   del: <T = void>(path: string) => api.del<T>(`/t/${slug}${path}`),
   fileUrl: (path: string, query?: Query) => fileUrl(`/t/${slug}${path}`, query),
 });

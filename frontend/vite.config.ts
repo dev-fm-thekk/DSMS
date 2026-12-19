@@ -30,7 +30,12 @@ export default defineConfig({
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          {
+            src: 'icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
       workbox: {
@@ -41,15 +46,26 @@ export default defineConfig({
         runtimeCaching: [
           {
             // what an instructor needs on the road: today's schedule and a learner's progress, newest first, cached for offline
-            urlPattern: ({ url }) => /^\/api\/v1\/t\/[^/]+\/(lessons|scheduling\/day|learners\/[^/]+\/progress|me)(\/|\?|$)/.test(url.pathname + url.search),
+            urlPattern: ({ url }) =>
+              /^\/api\/v1\/t\/[^/]+\/(lessons|scheduling\/day|learners\/[^/]+\/progress|me)(\/|\?|$)/.test(
+                url.pathname + url.search,
+              ),
             handler: 'NetworkFirst',
-            options: { cacheName: 'api-live', networkTimeoutSeconds: 4, expiration: { maxEntries: 60, maxAgeSeconds: 24 * 3600 } },
+            options: {
+              cacheName: 'api-live',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 60, maxAgeSeconds: 24 * 3600 },
+            },
           },
           {
             // things that rarely change
-            urlPattern: ({ url }) => /^\/api\/v1\/t\/[^/]+\/(courses|skills|questions)(\/|\?|$)/.test(url.pathname),
+            urlPattern: ({ url }) =>
+              /^\/api\/v1\/t\/[^/]+\/(courses|skills|questions)(\/|\?|$)/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'api-reference', expiration: { maxEntries: 40, maxAgeSeconds: 7 * 24 * 3600 } },
+            options: {
+              cacheName: 'api-reference',
+              expiration: { maxEntries: 40, maxAgeSeconds: 7 * 24 * 3600 },
+            },
           },
         ],
       },

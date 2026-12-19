@@ -38,6 +38,7 @@ const notDeleted = isNull(learners.deletedAt);
 /**
  * Who may see which learners. `any` = everyone in the school; `own` = the learner's own record;
  * `linked` = learners whose guardian is this person (and may view progress).
+ * An instructor's `own` also covers the learners they teach: anyone who has (or had) a lesson with them.
  */
 export function accessCondition(actor: Actor): SQL | undefined {
   if (actor.scope === 'any') return undefined;
@@ -48,7 +49,15 @@ export function accessCondition(actor: Actor): SQL | undefined {
     where ${learnerGuardians.learnerId} = ${learners.id} and ${learnerGuardians.tenantId} = ${actor.tenantId}
       and ${guardians.userId} = ${actor.userId} and ${learnerGuardians.canViewProgress} and ${guardians.deletedAt} is null
   )`;
-  if (actor.scope === 'own') return mine;
+  if (actor.scope === 'own') {
+    if (!actor.roles.includes('instructor')) return mine;
+    const taught = sql`exists (
+      select 1 from ${lessons}
+      join instructors i on i.id = ${lessons.instructorId} and i.tenant_id = ${lessons.tenantId}
+      where ${lessons.learnerId} = ${learners.id} and ${lessons.tenantId} = ${actor.tenantId} and i.user_id = ${actor.userId}
+    )`;
+    return or(mine, taught)!;
+  }
   if (actor.scope === 'linked') return linked;
   return sql`false`; // no scope: nothing
 }

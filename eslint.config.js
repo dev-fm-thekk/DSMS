@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 /** Folders that may use the platform (RLS-bypassing) database role. */
 const PLATFORM_ALLOWED = [
@@ -36,7 +37,7 @@ export default tseslint.config(
       '**/coverage/**',
       'backend/src/db/schema.generated.ts',
       'backend/src/db/.drizzle-pull/**',
-      'frontend/**',
+      'frontend/public/**',
       '.github/**',
     ],
   },
@@ -82,6 +83,13 @@ export default tseslint.config(
     files: ['backend/src/**/*.ts'],
     ignores: PLATFORM_ALLOWED,
     rules: { 'no-restricted-syntax': ['error', SQL_RAW, SQL_UNSAFE, WITH_PLATFORM] },
+  },
+  // The web app runs in a browser: browser globals and the two classic hook rules.
+  {
+    files: ['frontend/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    languageOptions: { globals: { ...globals.browser } },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
   {
     files: ['backend/src/db/cli/**/*.ts', 'backend/src/db/tools/**/*.ts', 'backend/test/**/*.ts'],

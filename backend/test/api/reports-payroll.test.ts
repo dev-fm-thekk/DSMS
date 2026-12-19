@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '@/app';
+import { setNowForTests } from '@/core/clock';
 import { closeDb } from '@/db/client';
 import { DEV_USERS } from '@/db/seed/dev-credentials';
 import { setSmsSender, consoleSms } from '@/integrations/sms';
@@ -40,6 +41,7 @@ beforeAll(async () => {
     course[c.code] = c;
 });
 afterAll(async () => {
+  setNowForTests(null);
   setSmsSender(consoleSms);
   await closeAll();
   await closeDb();
@@ -346,6 +348,7 @@ describe('payroll', () => {
         201,
       )
     ).body;
+    setNowForTests(new Date('2027-11-09T02:55:00.000Z'));
     await expectStatus(
       post(instructorToken, `/lessons/${lesson.id}/start`, { startOdometerKm: 500 }),
       200,

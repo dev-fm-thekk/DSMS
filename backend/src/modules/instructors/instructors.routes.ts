@@ -38,7 +38,12 @@ instructorsRouter.post(
   validate({ body: createInstructorSchema }),
   async (req, res) => {
     const body = valid<typeof createInstructorSchema>(req, 'body');
-    const created = await service.createInstructor(req.tenant!.id, req.auth!.userId, body);
+    const created = await service.createInstructor(
+      req.tenant!.id,
+      req.auth!.userId,
+      { name: req.tenant!.name, slug: req.tenant!.slug },
+      body,
+    );
     res.status(201).json(created);
   },
 );

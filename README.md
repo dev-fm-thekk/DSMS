@@ -4,14 +4,14 @@ A multi-tenant platform for driving schools: enquiries → trial → enrollment 
 
 - **Plan, architecture, DB design, phases:** [PLAN.md](PLAN.md)
 - **Decisions:** [docs/adr](docs/adr)
-- **Status:** Phase 0 (backend + database foundation) is done. Phase 1, Dev A: school signup, profile, usage and plan limits, settings, courses, enquiries (with the school's public enquiry form) and learners (search, addresses, guardians, logins, timeline) are built; documents (upload from the camera, review, requirement checklist) and enrollments (price snapshot, payment schedule, agreement signed from an SMS link / in the app / at the desk, activation, hold / cancel / complete, course countdown) and billing (GST invoices raised when an enrollment starts, payments with receipts, credit notes and refunds, dues ageing, PDFs) licensing, the owner dashboard, reports (CSV and share links), payroll and a demo story (`pnpm db:seed:demo`) are built, and Dev B's instructors, fleet, scheduling, progress, assessments, notifications, jobs and platform modules are merged. Run `pnpm db:migrate` after pulling: there are new migrations (0009, 0010). Frontend is parked until the backend API is frozen (PLAN.md §13).
+- **Status:** Phase 0 (backend + database foundation) is done. Phase 1, Dev A: school signup, profile, usage and plan limits, settings, courses, enquiries (with the school's public enquiry form) and learners (search, addresses, guardians, logins, timeline) are built; documents (upload from the camera, review, requirement checklist) and enrollments (price snapshot, payment schedule, agreement signed from an SMS link / in the app / at the desk, activation, hold / cancel / complete, course countdown) and billing (GST invoices raised when an enrollment starts, payments with receipts, credit notes and refunds, dues ageing, PDFs) licensing, the owner dashboard, reports (CSV and share links), payroll and a demo story (`pnpm db:seed:demo`) are built, and Dev B's instructors, fleet, scheduling, progress, assessments, notifications, jobs and platform modules are merged. Run `pnpm db:migrate` after pulling: there are new migrations (0009, 0010). **Frontend (React + Vite PWA):** sign-in for every role, the school picker, role home screens and the install/offline shell are done (Phase 3). Phase 4 screens built so far: learners with the Learner 360 page (details, timeline, enrollments, billing, documents with camera capture and review), the enquiries board and the public enquiry page, the enrollment wizard with signing at the desk or from the SMS link, billing (who owes, invoices with GST, payments and receipts, credit notes), the day schedule with slot-based booking and start/finish/cancel, the licence board, and vehicle and instructor lists. Also built since: school signup with a get-started checklist, courses and prices, school settings and booking/billing rules, plan and usage, the lesson report with skill levels and the progress tab, practice tests for learners, the learner and parent lessons and bills screens, reports (CSV, PDF and an expiring shared link with its own public page), payroll with the instructor's own pay page, licence files (book tests, record results and licence details) and platform admin actions (suspend, reactivate, mark as paying). Vehicle add/edit and instructor add/edit forms (with weekly shifts and pay rate) are in, so a new school can set up its cars and team and start booking. Adding an instructor takes their name and phone: they get a login to the school and sign in with a code. Each vehicle has a profile page (papers with expiry warnings, service history, fuel log with mileage, breakdowns and fines); instructors can report a car problem or log fuel from their lesson on the phone. The Disruptions page lists the lessons a breakdown or absence knocked out and lets the office use the suggested fix (one lesson or all), pick another car or instructor, move the lesson, or cancel it. Messages: a bell with an unread count in the top bar (staff and phone layouts), an inbox where tapping a message marks it read and opens what it is about, and a "What I get" tab to turn individual messages off for the app or for texts. A payment plan can also be the office's own instalments (any number, each with an amount and a due time, adding up to the exact fee), when creating an enrollment or on a draft with "Change plan". Not built yet: web push and live updates (the bell checks every minute).
 - **API description:** [docs/api/openapi.json](docs/api/openapi.json) is the contract for the frontend (also at `/api/docs` when the API runs). Run `pnpm openapi:snapshot` and commit it whenever an endpoint or a request changes; a test fails if it is out of date.
 - **Building a module:** [docs/MODULES.md](docs/MODULES.md) is the checklist; [ADR 0004](docs/adr/0004-module-structure-and-data-access.md) has the rules.
 
 ```
 shared/     @dsms/shared    enums, money/GST maths, time helpers, error codes, permissions, Zod schemas (used by both sides)
 backend/    @dsms/backend   Express 5 API, Postgres migrations, seeds, tests
-frontend/   (not started)   React + Vite PWA
+frontend/   @dsms/frontend React 19 + Vite PWA (Tailwind, TanStack Query)
 ```
 
 ## Prerequisites
@@ -74,6 +74,16 @@ Invoke-RestMethod http://localhost:4000/api/v1/t/firstgear/me -Headers @{Authori
 ```
 
 Or open http://localhost:4000/api/docs.
+
+## Run the web app
+
+With the API running (`pnpm dev:be`), in a second terminal:
+
+```powershell
+pnpm dev:fe
+```
+
+Then open http://localhost:5173 (use `127.0.0.1` if `localhost` does not load). Vite forwards `/api` to the API on port 4000, so there is no CORS setup and the refresh cookie stays first-party. Sign in with the dev logins above; learners and instructors use the **Phone and code** tab with the fixed dev code `123456`. A learner's signing link looks like `/t/firstgear/sign/<token>`, and the public enquiry form is at `/enquire/firstgear`.
 
 ## Commands
 

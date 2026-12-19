@@ -2746,6 +2746,8 @@ Implemented under `backend/src/modules/` with shared Zod schemas in `shared/src/
 
 **Gate G3 (H14):** every seeded role logs in on the installed PWA, picks its school if it has several, and lands on its home screen under `/t/:slug`.
 
+> **Status: done.** Built as `frontend/` (React 19, Vite, Tailwind v4, TanStack Query, Zustand, `vite-plugin-pwa`). Sign-in, school picker, role guards, tenant context, search, layouts, PWA shell and the common components (including CameraCapture and SignaturePad) are in. Checked in the browser for owner, office staff with two schools, parent and unknown-school cases; lint, typecheck, unit tests and the production build pass.
+
 ### Phase 4 — Frontend modules · H14 to H21
 
 | Dev A | Dev B |
@@ -2759,6 +2761,22 @@ Implemented under `backend/src/modules/` with shared Zod schemas in `shared/src/
 | Owner dashboard + share link + public report view; plan/usage page with limit and trial banners; payroll screen (P1) | **Platform admin UI** (`/platform`): schools table, status/plan actions, usage bars |
 
 **Gate G4 (H21):** the §16 demo script runs end to end in the browser on the demo seed, including signing up a new school and the isolation check.
+
+> **Status: in progress.** Built and checked in the browser: Learner 360 with documents (camera capture, verify, reject), enquiries board and public enquiry page, enrollment wizard with signing at the desk and the SMS-link signing page, billing (dues, invoices with GST, record payment with receipt, credit note, void), day schedule with slot-based booking and lesson start/finish/cancel/no-show (also from the instructor's phone), licence board, vehicle and instructor lists.
+>
+> **Also built and checked in the browser:** school signup with the get-started checklist, courses and prices, school profile/rules/plan screens, lesson report with skill levels and the learner progress tab, practice tests, the learner and parent lessons and bills screens, reports (CSV, PDF, expiring public share page), payroll and the instructor's pay page, licence files (book tests, record results, licence details) and platform admin actions.
+>
+> **Instructor and vehicle forms:** built. `POST /instructors` now also accepts `person` (name, phone, optional email) instead of `userId`: the person gets a login to the school with the instructor role, after the plan limit is checked.
+>
+> **Vehicle profile pages:** built (papers, service, fuel, breakdowns, fines; breakdown and fuel from the instructor's lesson).
+>
+> **Disruption centre:** built. It also fixed a backend bug: cancelling an affected lesson with a typed reason returned 500, because the free text was written into a fixed-list column. The reason now goes in the note and the column is chosen from the kind of disruption.
+>
+> **Notification inbox:** built (bell with unread count, inbox with mark-as-read and deep links, per-message app/text preferences). The bell polls every minute; live push is not built.
+>
+> **Custom payment-plan editor:** built (new enrollment and "Change plan" on a draft, with a running total that must match the fee to the paisa).
+>
+> **Still to build for G4:** web push and live updates.
 
 ### Phase 5 — Hardening and demo · H21 to H24
 

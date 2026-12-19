@@ -14,7 +14,12 @@ export interface SessionState {
   memberships: MembershipSummary[];
   /** the school the token belongs to; null while only the person is known (just after sign-in, before choosing) */
   tenant: MembershipSummary | null;
-  signIn(v: { accessToken: string; user: UserSummary; memberships: MembershipSummary[]; tenant?: MembershipSummary | null }): void;
+  signIn(v: {
+    accessToken: string;
+    user: UserSummary;
+    memberships: MembershipSummary[];
+    tenant?: MembershipSummary | null;
+  }): void;
   setTenantToken(v: { accessToken: string; tenant: MembershipSummary }): void;
   setAnonymous(): void;
 }
@@ -42,7 +47,9 @@ export const useSession = create<SessionState>((set) => ({
   user: null,
   memberships: [],
   tenant: null,
-  signIn: ({ accessToken, user, memberships, tenant }) => set({ status: 'signed_in', accessToken, user, memberships, tenant: tenant ?? null }),
+  signIn: ({ accessToken, user, memberships, tenant }) =>
+    set({ status: 'signed_in', accessToken, user, memberships, tenant: tenant ?? null }),
   setTenantToken: ({ accessToken, tenant }) => set({ accessToken, tenant }),
-  setAnonymous: () => set({ status: 'anonymous', accessToken: null, user: null, memberships: [], tenant: null }),
+  setAnonymous: () =>
+    set({ status: 'anonymous', accessToken: null, user: null, memberships: [], tenant: null }),
 }));

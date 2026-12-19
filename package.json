@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev:be": "pnpm -F @dsms/backend dev",
+    "dev:fe": "pnpm -F @dsms/frontend dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

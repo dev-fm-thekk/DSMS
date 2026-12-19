@@ -2,10 +2,14 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '@/app';
+import { setNowForTests } from '@/core/clock';
 import { closeDb } from '@/db/client';
 import { DEV_USERS, FIRSTGEAR_INSTRUCTORS } from '@/db/seed/dev-credentials';
 import {
   canLearnerMove,
+  canMarkNoShowNow,
+  canStartLessonNow,
+  lessonWhen,
   canTransitionLesson,
   computeCancellationOutcome,
   computePaddedStart,
@@ -37,6 +41,30 @@ afterAll(async () => {
 });
 
 describe('scheduling policies (unit)', () => {
+  it("writes a lesson time in the school's own timezone", () => {
+    // 01:30 UTC is 7:00 am in India; the UTC day is still the 20th for 18:30 UTC onwards
+    expect(lessonWhen(new Date('2026-12-22T01:30:00.000Z'), 'Asia/Kolkata')).toBe(
+      'Tue 22 Dec, 7:00 am',
+    );
+    expect(lessonWhen(new Date('2026-12-20T19:00:00.000Z'), 'Asia/Kolkata')).toBe(
+      'Mon 21 Dec, 12:30 am',
+    );
+    expect(lessonWhen(new Date('2026-12-22T10:15:00.000Z'), 'Asia/Kolkata')).toBe(
+      'Tue 22 Dec, 3:45 pm',
+    );
+  });
+
+  it('lets a lesson start from 30 minutes before its time, and no-show only once it has begun', () => {
+    const startsAt = new Date('2026-12-21T01:30:00.000Z');
+    const at = (iso: string) => ({ startsAt, now: new Date(iso) });
+    expect(canStartLessonNow(at('2026-12-20T01:30:00.000Z'))).toBe(false); // a day before
+    expect(canStartLessonNow(at('2026-12-21T00:59:00.000Z'))).toBe(false); // 31 minutes before
+    expect(canStartLessonNow(at('2026-12-21T01:00:00.000Z'))).toBe(true); // exactly 30 minutes before
+    expect(canStartLessonNow(at('2026-12-21T02:00:00.000Z'))).toBe(true); // already under way
+    expect(canMarkNoShowNow(at('2026-12-21T01:29:00.000Z'))).toBe(false);
+    expect(canMarkNoShowNow(at('2026-12-21T01:30:00.000Z'))).toBe(true);
+  });
+
   it('enforces lesson state machine transitions', () => {
     expect(canTransitionLesson('scheduled', 'in_progress')).toBe(true);
     expect(canTransitionLesson('scheduled', 'cancelled')).toBe(true);
@@ -207,6 +235,21 @@ describe('scheduling API (integration)', () => {
       .expect(200);
     expect(day.body.lessons.some((l: { id: string }) => l.id === first.body.id)).toBe(true);
 
+    // months before its time the lesson cannot be started, and nobody can be marked a no-show
+    const tooEarly = await request(app)
+      .post(`${API}/t/firstgear/lessons/${first.body.id}/start`)
+      .set(instructorAuth)
+      .send({ startOdometerKm: 1000 })
+      .expect(422);
+    expect(tooEarly.body.error.message).toMatch(/not until later/i);
+    await request(app)
+      .post(`${API}/t/firstgear/lessons/${first.body.id}/no-show`)
+      .set(ownerAuth)
+      .send({})
+      .expect(422);
+    // 10 minutes before its time it can be started
+    setNowForTests(new Date('2027-07-05T02:50:00.000Z'));
+
     // Instructor starts and completes lesson
     const started = await request(app)
       .post(`${API}/t/firstgear/lessons/${first.body.id}/start`)
@@ -221,6 +264,7 @@ describe('scheduling API (integration)', () => {
       .send({ endOdometerKm: 1012 })
       .expect(200);
     expect(completed.body.status).toBe('completed');
+    setNowForTests(null);
   });
 
   it('counts late cancellation for learner and allows staff waiver', async () => {

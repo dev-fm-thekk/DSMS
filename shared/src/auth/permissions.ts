@@ -24,7 +24,8 @@ export const PERMISSION_MATRIX = {
   // CRM & people
   'enquiry:read': grant(STAFF),
   'enquiry:write': grant(STAFF),
-  'learner:read': { ...grant(STAFF), instructor: 'any', learner: 'own', guardian: 'linked' },
+  // an instructor sees the learners they teach (they have a lesson with them), not the whole school
+  'learner:read': { ...grant(STAFF), instructor: 'own', learner: 'own', guardian: 'linked' },
   'learner:write': grant(STAFF),
   'document:read': { ...grant(STAFF), learner: 'own', guardian: 'linked' },
   'document:upload': { ...grant(STAFF), learner: 'own', guardian: 'linked' },

@@ -345,7 +345,7 @@ export interface InviteMemberInput {
   fullName: string;
   phone: string;
   email?: string | null;
-  role: 'learner' | 'guardian';
+  role: 'learner' | 'guardian' | 'instructor';
   invitedBy: string;
 }
 

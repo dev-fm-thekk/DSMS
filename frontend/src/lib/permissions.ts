@@ -11,4 +11,5 @@ export function experienceFor(roles: readonly UserRole[]): Experience {
 }
 
 export type PermissionMap = Record<string, 'any' | 'linked' | 'own'>;
-export const can = (permissions: PermissionMap | undefined, permission: string): boolean => !!permissions?.[permission];
+export const can = (permissions: PermissionMap | undefined, permission: string): boolean =>
+  !!permissions?.[permission];

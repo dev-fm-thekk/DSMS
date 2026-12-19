@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   createEnquirySchema,
+  enquiryLearnerRequestSchema,
   enquiryListQuerySchema,
   logActivitySchema,
   markLostSchema,
@@ -51,7 +52,12 @@ enquiriesRouter.post(
   validate({ params: id, body: reopenSchema }),
   controller.reopen,
 );
-enquiriesRouter.post('/:id/learner', write, validate({ params: id }), controller.createLearner);
+enquiriesRouter.post(
+  '/:id/learner',
+  write,
+  validate({ params: id, body: enquiryLearnerRequestSchema }),
+  controller.createLearner,
+);
 
 publicEnquiriesRouter.post(
   '/schools/:slug/enquiries',

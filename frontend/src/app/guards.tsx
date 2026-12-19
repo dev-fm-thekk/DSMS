@@ -11,7 +11,8 @@ export function RequireAuth() {
   const status = useSession((s) => s.status);
   const location = useLocation();
   if (status === 'booting') return <Spinner label="Starting" />;
-  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (status === 'anonymous')
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }
 
@@ -21,7 +22,13 @@ export function RequirePlatformAdmin({ children }: { children: ReactNode }) {
 }
 
 /** A page inside a school that needs a permission. Without it the person goes back to their home screen. */
-export function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
+export function RequirePermission({
+  permission,
+  children,
+}: {
+  permission: string;
+  children: ReactNode;
+}) {
   const { can, slug } = useTenant();
   return can(permission) ? <>{children}</> : <Navigate to={`/t/${slug}`} replace />;
 }

@@ -13,6 +13,7 @@ import {
   type VehicleType,
 } from '@dsms/shared';
 import { withTenant, type Tx } from '@/db/client';
+import { now } from '@/core/clock';
 import { AppError } from '@/core/errors/app-error';
 import { findPgError } from '@/core/errors/db-errors';
 import { logAudit } from '@/core/audit';
@@ -36,10 +37,14 @@ import { invoiceLesson } from '@/modules/billing';
 import { markTrialCompleted, markTrialScheduled } from '@/modules/enquiries';
 import {
   canLearnerMove,
+  canMarkNoShowNow,
+  lessonWhen,
+  canStartLessonNow,
   canTransitionLesson,
   computeCancellationOutcome,
   computePaddedStart,
   defaultDurationMinutes,
+  EARLY_START_MINUTES,
   isWithinShiftWindow,
   rankCandidatePairs,
   type CandidatePair,
@@ -563,7 +568,7 @@ export async function bookLesson(
             channel: 'in_app',
             type: input.lessonType === 'trial' ? 'trial_lesson_booked' : 'lesson_booked',
             title: 'Lesson booked',
-            body: `Your ${input.lessonType} lesson with ${instructor.full_name} is confirmed.`,
+            body: `Your ${input.lessonType} lesson with ${instructor.full_name} is confirmed for ${lessonWhen(startsAtDate, await getTenantTimezone(tx))}.`,
             data: { lessonId, startsAt: startsAtDate.toISOString() },
             dedupeKey: `lesson:${lessonId}:booked`,
           });
@@ -831,7 +836,7 @@ export async function moveLesson(
           channel: 'in_app',
           type: 'lesson_rescheduled',
           title: 'Lesson rescheduled',
-          body: `Your lesson has been moved to ${newStart.toISOString()}.`,
+          body: `Your lesson has been moved to ${lessonWhen(newStart, await getTenantTimezone(tx))}.`,
           data: { lessonId: id, startsAt: newStart.toISOString() },
         });
       }
@@ -898,8 +903,8 @@ export async function cancelLesson(
           type: 'lesson_cancelled',
           title: outcome.status === 'late_cancelled' ? 'Lesson late-cancelled' : 'Lesson cancelled',
           body: outcome.consumesCredit
-            ? `Cancelled less than ${cutoffHours}h before start; this lesson counts as used.`
-            : 'Your lesson has been cancelled.',
+            ? `Your lesson on ${lessonWhen(new Date(lesson.starts_at), await getTenantTimezone(tx))} was cancelled less than ${cutoffHours} hours before it began, so it counts as used.`
+            : `Your lesson on ${lessonWhen(new Date(lesson.starts_at), await getTenantTimezone(tx))} has been cancelled.`,
           data: { lessonId: id, status: outcome.status, consumesCredit: outcome.consumesCredit },
           dedupeKey: `lesson:${id}:cancelled`,
         });
@@ -927,6 +932,11 @@ export async function startLesson(
       if (!canTransitionLesson(lesson.status, 'in_progress')) {
         throw new AppError('BUSINESS_RULE', {
           message: `Cannot start lesson in status "${lesson.status}".`,
+        });
+      }
+      if (!canStartLessonNow({ startsAt: new Date(lesson.starts_at), now: now() })) {
+        throw new AppError('BUSINESS_RULE', {
+          message: `This lesson is not until later. It can be started from ${EARLY_START_MINUTES} minutes before its time.`,
         });
       }
       await repo.startLessonRow(tx, id, startOdometerKm, userId);
@@ -1018,6 +1028,12 @@ export async function markNoShow(
       if (!canTransitionLesson(lesson.status, 'no_show')) {
         throw new AppError('BUSINESS_RULE', {
           message: `Cannot mark no-show in status "${lesson.status}".`,
+        });
+      }
+      if (!canMarkNoShowNow({ startsAt: new Date(lesson.starts_at), now: now() })) {
+        throw new AppError('BUSINESS_RULE', {
+          message:
+            'The lesson time has not come yet, so the learner cannot be marked as a no-show.',
         });
       }
       await repo.markNoShowRow(tx, id, userId);
@@ -1239,6 +1255,15 @@ export async function getDisruption(tenantId: string, userId: string, id: string
   );
 }
 
+/** Which of the fixed cancellation reasons fits the kind of disruption. */
+function disruptionCancellationReason(
+  type: string,
+): 'vehicle_unavailable' | 'weather' | 'instructor_unavailable' {
+  if (type === 'vehicle_breakdown' || type === 'vehicle_maintenance') return 'vehicle_unavailable';
+  if (type === 'weather') return 'weather';
+  return 'instructor_unavailable';
+}
+
 export async function applyDisruption(
   tenantId: string,
   actorId: string,
@@ -1294,8 +1319,11 @@ export async function applyDisruption(
             await repo.cancelLessonRow(tx, lesson.id, {
               status: 'cancelled',
               actor: 'system',
-              reason: action.reason ?? 'instructor_unavailable',
-              note: `Disruption ${disruptionId}`,
+              // the column is a fixed list of reasons; what the office typed goes in the note
+              reason: disruptionCancellationReason(disruption.disruption_type),
+              note: action.reason
+                ? `Disruption ${disruptionId}: ${action.reason}`
+                : `Disruption ${disruptionId}`,
               actorId,
             });
             await repo.deactivateLessonReservations(tx, lesson.id);

@@ -21,7 +21,11 @@ import type { Actor } from '@/core/http/tenant-tx';
 import { audit, diff } from '@/core/audit/audit';
 import { AppError, notFound } from '@/core/errors/app-error';
 import { decodeCursor, pageOf } from '@/core/http/pagination';
-import { createProspectFromEnquiry, registerTimelineSource } from '@/modules/learners';
+import {
+  createProspectFromEnquiry,
+  getLearnerBasics,
+  registerTimelineSource,
+} from '@/modules/learners';
 import { getTenantTimezone } from '@/modules/tenants';
 import * as repo from './enquiries.repository';
 
@@ -463,12 +467,34 @@ export async function markConvertedIfOpen(
   await systemMove(tx, actor, id, 'converted', { convertedAt: new Date(), learnerId }, 'Enrolled');
 }
 
-/** Create the prospect learner from this enquiry (nothing typed twice); safe to call again. */
-export async function createLearner(tx: Tx, actor: Actor, id: string): Promise<EnquiryLearnerLink> {
+/**
+ * Create the prospect learner from this enquiry (nothing typed twice); safe to call again.
+ * With `existingLearnerId` the enquiry is attached to a learner the school already has (the same person
+ * enquiring again), so no second record is made.
+ */
+export async function createLearner(
+  tx: Tx,
+  actor: Actor,
+  id: string,
+  existingLearnerId?: string,
+): Promise<EnquiryLearnerLink> {
   const e = await load(tx, actor, id);
   if (e.learnerId) return { learnerId: e.learnerId, created: false };
   if (e.status === 'lost')
     throw new AppError('BUSINESS_RULE', { message: 'Reopen the lost enquiry first.' });
+  if (existingLearnerId) {
+    const existing = await getLearnerBasics(tx, actor.tenantId, existingLearnerId);
+    if (!existing || existing.deletedAt)
+      throw new AppError('NOT_FOUND', { message: 'Learner not found.' });
+    await repo.update(tx, actor.tenantId, id, { learnerId: existing.id, updatedBy: actor.userId });
+    await audit(tx, {
+      action: 'update',
+      entityType: 'enquiry',
+      entityId: id,
+      changes: { learnerId: [null, existing.id], linkedToExisting: true },
+    });
+    return { learnerId: existing.id, created: false };
+  }
   const learnerId = await createProspectFromEnquiry(tx, actor, {
     enquiryId: id,
     fullName: e.fullName,

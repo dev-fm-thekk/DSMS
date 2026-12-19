@@ -1,6 +1,21 @@
 import {
-  BarChart3, Banknote, CalendarDays, Car, ClipboardList, Contact, FileSignature, GraduationCap, Home, IdCard,
-  Settings, UserCog, Users, Wallet, type LucideIcon,
+  BarChart3,
+  Banknote,
+  CalendarDays,
+  TriangleAlert,
+  CalendarOff,
+  Car,
+  ClipboardList,
+  Contact,
+  FileSignature,
+  GraduationCap,
+  Home,
+  IdCard,
+  Settings,
+  UserCog,
+  Users,
+  Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import type { Experience } from '@/lib/permissions';
 
@@ -20,6 +35,8 @@ export const STAFF_NAV: NavItem[] = [
   { to: 'learners', label: 'Learners', icon: Users, needs: 'learner:read' },
   { to: 'enrollments', label: 'Enrollments', icon: FileSignature, needs: 'enrollment:read' },
   { to: 'schedule', label: 'Schedule', icon: CalendarDays, needs: 'schedule:read' },
+  { to: 'leave', label: 'Leave', icon: CalendarOff, needs: 'leave:read' },
+  { to: 'disruptions', label: 'Disruptions', icon: TriangleAlert, needs: 'disruption:manage' },
   { to: 'licensing', label: 'Licences', icon: IdCard, needs: 'licence:read' },
   { to: 'billing', label: 'Billing', icon: Banknote, needs: 'invoice:read' },
   { to: 'fleet', label: 'Vehicles', icon: Car, needs: 'fleet:read' },
@@ -34,6 +51,7 @@ export const MOBILE_TABS: Record<Exclude<Experience, 'staff'>, NavItem[]> = {
   instructor: [
     { to: '', label: 'Today', icon: CalendarDays, end: true },
     { to: 'learners', label: 'Learners', icon: Users },
+    { to: 'leave', label: 'Leave', icon: CalendarOff },
     { to: 'pay', label: 'My pay', icon: Wallet },
     { to: 'profile', label: 'Me', icon: UserCog },
   ],

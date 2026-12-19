@@ -38,8 +38,18 @@ function icon(size, { rounded, inset }) {
       const ring = d <= r && d >= r * 0.82;
       const hub = d <= r * 0.2;
       // spokes at 180 degrees (left), 0 (right) and 90 (down)
-      const spoke = d <= r * 0.84 && [Math.PI, 0, Math.PI / 2].some((a) => Math.abs(Math.sin(angle - a)) * d < r * 0.09 && Math.cos(angle - a) > 0);
-      const inRound = !rounded || Math.hypot(Math.max(Math.abs(dx) - (c - size * 0.2), 0), Math.max(Math.abs(dy) - (c - size * 0.2), 0)) <= size * 0.2;
+      const spoke =
+        d <= r * 0.84 &&
+        [Math.PI, 0, Math.PI / 2].some(
+          (a) => Math.abs(Math.sin(angle - a)) * d < r * 0.09 && Math.cos(angle - a) > 0,
+        );
+      const inRound =
+        !rounded ||
+        Math.hypot(
+          Math.max(Math.abs(dx) - (c - size * 0.2), 0),
+          Math.max(Math.abs(dy) - (c - size * 0.2), 0),
+        ) <=
+          size * 0.2;
       const px = ring || hub || spoke ? white : blue;
       const o = y * (size * 4 + 1) + 1 + x * 4;
       raw[o] = px[0];
@@ -53,7 +63,12 @@ function icon(size, { rounded, inset }) {
   ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8;
   ihdr[9] = 6; // RGBA
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 const out = new URL('../public/', import.meta.url);

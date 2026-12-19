@@ -192,6 +192,46 @@ describe('fleet module', () => {
       .send({ reason: 'vehicle_unavailable' });
   });
 
+  it('an affected lesson can be cancelled with a typed reason: the reason is kept as a note', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const vehicleId = fg.cars[0]!;
+    const learnerId = await newLearner(p, ids.firstgear, 'Cancel Reason Learner');
+    const lessonId = await bookTrial(p, {
+      tenantId: ids.firstgear,
+      learnerId,
+      instructorId: fg.instructors[0]!,
+      vehicleId,
+      start: new Date(Date.now() + 5 * 3600_000).toISOString(),
+      end: new Date(Date.now() + 5.75 * 3600_000).toISOString(),
+    });
+    const br = await request(app)
+      .post(`${API}/t/firstgear/vehicles/${vehicleId}/breakdown`)
+      .set(instructorAuth)
+      .send({ severity: 'critical', description: 'Gearbox failure' })
+      .expect(201);
+
+    await request(app)
+      .post(`${API}/t/firstgear/disruptions/${br.body.disruptionId}/apply`)
+      .set(ownerAuth)
+      .send({ actions: [{ lessonId, resolution: 'cancelled', reason: 'Car is being repaired' }] })
+      .expect(200);
+
+    const lesson = await request(app)
+      .get(`${API}/t/firstgear/lessons/${lessonId}`)
+      .set(ownerAuth)
+      .expect(200);
+    expect(lesson.body.status).toBe('cancelled');
+    expect(lesson.body.cancellationReason).toBe('vehicle_unavailable');
+    expect(lesson.body.cancellationNote).toContain('Car is being repaired');
+
+    await request(app)
+      .patch(`${API}/t/firstgear/incidents/${br.body.incident.id}`)
+      .set(ownerAuth)
+      .send({ status: 'resolved', resolutionNotes: 'Gearbox replaced' })
+      .expect(200);
+  });
+
   it('traces traffic fines to active lessons, usage logs, or returns undetermined with nearest lessons', async () => {
     const p = await connectAs('platform');
     const fg = await pick(p, ids.firstgear);

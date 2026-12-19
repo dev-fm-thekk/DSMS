@@ -35,7 +35,8 @@ export function CommandSearch({ open, onClose }: { open: boolean; onClose: () =>
   const allowed = can('learner:read');
   const results = useQuery({
     queryKey: [slug, 'search', q],
-    queryFn: ({ signal }) => school(slug).get<{ data: Hit[] }>('/learners', { q, limit: 8 }, signal),
+    queryFn: ({ signal }) =>
+      school(slug).get<{ data: Hit[] }>('/learners', { q, limit: 8 }, signal),
     enabled: open && allowed && q.length >= 2,
   });
 
@@ -59,14 +60,21 @@ export function CommandSearch({ open, onClose }: { open: boolean; onClose: () =>
       </div>
       <div className="mt-3 min-h-24">
         {!allowed && <p className="text-sm text-slate-500">Your role cannot search learners.</p>}
-        {allowed && q.length < 2 && <p className="text-sm text-slate-500">Type at least two letters or digits.</p>}
+        {allowed && q.length < 2 && (
+          <p className="text-sm text-slate-500">Type at least two letters or digits.</p>
+        )}
         {results.isFetching && <p className="text-sm text-slate-500">Searching…</p>}
         {results.isError && <p className="text-sm text-red-600">{errorText(results.error)}</p>}
-        {results.data && results.data.data.length === 0 && !results.isFetching && <p className="text-sm text-slate-500">No learner found.</p>}
+        {results.data && results.data.data.length === 0 && !results.isFetching && (
+          <p className="text-sm text-slate-500">No learner found.</p>
+        )}
         <ul className="divide-y divide-slate-100">
           {results.data?.data.map((h) => (
             <li key={h.id}>
-              <button onClick={() => go(h)} className="flex w-full items-center justify-between gap-3 px-1 py-2 text-left hover:bg-slate-50">
+              <button
+                onClick={() => go(h)}
+                className="flex w-full items-center justify-between gap-3 px-1 py-2 text-left hover:bg-slate-50"
+              >
                 <span>
                   <span className="block font-medium">{h.fullName}</span>
                   <span className="text-xs text-slate-500">

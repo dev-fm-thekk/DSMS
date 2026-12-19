@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import {
   isTenantUsable,
   type CreateEnquiryInput,
+  type EnquiryLearnerRequest,
   type EnquiryListQuery,
   type LogActivityInput,
   type PublicEnquiryInput,
@@ -65,7 +66,10 @@ export async function reopen(req: Request, res: Response): Promise<void> {
 }
 
 export async function createLearner(req: Request, res: Response): Promise<void> {
-  const link = await tenantTx(req, (tx, actor) => service.createLearner(tx, actor, id(req)));
+  const { learnerId } = req.valid.body as EnquiryLearnerRequest;
+  const link = await tenantTx(req, (tx, actor) =>
+    service.createLearner(tx, actor, id(req), learnerId),
+  );
   res.status(link.created ? 201 : 200).json(link);
 }
 
