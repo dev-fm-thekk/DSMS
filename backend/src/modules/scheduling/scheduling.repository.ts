@@ -789,9 +789,22 @@ export const insertDeferredIncidentReservation = (
     untilIso?: string | null;
   },
 ) =>
+  // A breakdown is usually reported during a lesson, which still holds the car. The block starts when the last
+  // lesson that was taken (or is under way) on this car ends, otherwise the database refuses it as a double booking.
   tx.execute(
     sql`INSERT INTO resource_reservations (tenant_id, vehicle_id, during, source, vehicle_incident_id)
         VALUES (${v.tenantId}, ${v.vehicleId},
-                tstzrange(${v.fromIso}::timestamptz, ${v.untilIso ?? null}::timestamptz, '[)'),
+                tstzrange(
+                  greatest(
+                    ${v.fromIso}::timestamptz,
+                    coalesce((
+                      SELECT max(upper(r.during)) FROM resource_reservations r
+                      JOIN lessons l ON l.id = r.lesson_id
+                      WHERE r.vehicle_id = ${v.vehicleId} AND r.is_active
+                        AND l.status::text IN ('in_progress', 'completed')
+                        AND upper(r.during) > ${v.fromIso}::timestamptz
+                    ), ${v.fromIso}::timestamptz)
+                  ),
+                  ${v.untilIso ?? null}::timestamptz, '[)'),
                 'vehicle_incident'::reservation_source, ${v.incidentId})`,
   );

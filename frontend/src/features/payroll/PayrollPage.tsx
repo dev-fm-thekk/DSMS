@@ -37,7 +37,8 @@ interface Entry {
 }
 interface PeriodDetail extends Omit<Period, 'entries'> {
   entries: Entry[];
-  withoutRate: { instructorName?: string; name?: string }[];
+  /** Only sent right after "Work out pay"; the period's own page does not include it. */
+  withoutRate?: { instructorName?: string; name?: string }[];
 }
 
 export function PayrollPage() {
@@ -186,7 +187,7 @@ function PeriodView({ id, onBack }: { id: string; onBack: () => void }) {
               )
             }
           />
-          {p.withoutRate.length > 0 && (
+          {(p.withoutRate?.length ?? 0) > 0 && (
             <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
               Some instructors taught but have no pay rate set, so they are missing here.
             </p>
