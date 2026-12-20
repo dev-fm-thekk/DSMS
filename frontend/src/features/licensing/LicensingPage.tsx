@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Async } from '@/components/Async';
-import { Card, EmptyState, PageHeader } from '@/components/ui';
+import { Plus } from 'lucide-react';
+import { Button, Card, EmptyState, PageHeader } from '@/components/ui';
 import { formatDate, humanize } from '@/lib/format';
 import { useSchoolQuery, useTenant } from '@/features/tenant/TenantContext';
 import { JourneyDialog } from './JourneyDialog';
+import { StartJourneyDialog } from './StartJourneyDialog';
 
 interface Journey {
   id: string;
@@ -33,21 +35,33 @@ const STAGES = [
 
 /** Where every learner is on the road to a licence, one column per step. */
 export function LicensingPage() {
-  const { timezone } = useTenant();
+  const { timezone, can } = useTenant();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const q = useSchoolQuery<Board>(['licensing-board'], '/licensing/journeys', { limit: 200 });
   return (
     <>
       <PageHeader
         title="Licences"
         subtitle="Each learner's progress from documents to driving licence"
+        actions={
+          can('licence:write') && (
+            <Button onClick={() => setStarting(true)}>
+              <Plus className="size-4" aria-hidden /> Start a licence file
+            </Button>
+          )
+        }
       />
       <Async query={q}>
         {(b) =>
           b.data.length === 0 ? (
             <EmptyState
               title="No licence journeys yet"
-              hint="They start when a learner enrols in a licence course."
+              hint={
+                can('licence:write')
+                  ? 'Start one for a learner when they begin the licence process.'
+                  : 'The office starts one when a learner begins the licence process.'
+              }
             />
           ) : (
             <div className="flex gap-3 overflow-x-auto pb-2">
@@ -92,6 +106,15 @@ export function LicensingPage() {
           )
         }
       </Async>
+      {starting && (
+        <StartJourneyDialog
+          onClose={() => setStarting(false)}
+          onStarted={(id) => {
+            setStarting(false);
+            setOpenId(id);
+          }}
+        />
+      )}
       {openId && <JourneyDialog id={openId} onClose={() => setOpenId(null)} />}
     </>
   );

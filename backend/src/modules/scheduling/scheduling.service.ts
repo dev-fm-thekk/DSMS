@@ -441,6 +441,17 @@ export async function bookLesson(
               message: 'Trial lessons cannot link an enrollment.',
             });
           }
+          // a trial is a one-time first taste for someone who has not joined yet
+          if (learner.status !== 'prospect') {
+            throw new AppError('BUSINESS_RULE', {
+              message: 'A trial lesson is only for people who have not joined yet.',
+            });
+          }
+          if ((await repo.countUsedTrials(tx, input.learnerId)) > 0) {
+            throw new AppError('BUSINESS_RULE', {
+              message: 'This person has already booked their trial lesson.',
+            });
+          }
           if (trialPricePaise > 0) {
             billingStatus = 'billable';
             unitPricePaise = trialPricePaise;
@@ -645,6 +656,7 @@ export async function listLessons(
     instructorId?: string;
     vehicleId?: string;
     enrollmentId?: string;
+    lessonType?: string;
     status?: string;
     from?: string;
     to?: string;
@@ -679,6 +691,7 @@ export async function listLessons(
         instructorId,
         vehicleId: query.vehicleId,
         enrollmentId: query.enrollmentId,
+        lessonType: query.lessonType,
         status: query.status,
         from: query.from,
         to: query.to,

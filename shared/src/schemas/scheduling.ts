@@ -43,6 +43,7 @@ export const listLessonsQuerySchema = paginationQuerySchema.extend({
   instructorId: idSchema.optional(),
   vehicleId: idSchema.optional(),
   enrollmentId: idSchema.optional(),
+  lessonType: lessonTypeSchema.optional(),
   status: lessonStatusSchema.optional(),
   from: isoDateTimeSchema.optional(),
   to: isoDateTimeSchema.optional(),

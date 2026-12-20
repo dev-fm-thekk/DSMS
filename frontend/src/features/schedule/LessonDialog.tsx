@@ -22,7 +22,9 @@ const REASONS = [
 /** One lesson and what can be done to it, depending on where it is in its life. */
 export function LessonDialog({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
   const { timezone, can } = useTenant();
-  const act = useSchoolAction({ refresh: [['lessons'], ['schedule-day'], ['enrollment-usage']] });
+  const act = useSchoolAction({
+    refresh: [['lessons'], ['trial-lessons'], ['schedule-day'], ['enrollment-usage']],
+  });
   const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
   const [reporting, setReporting] = useState(false);
