@@ -5059,6 +5059,21 @@
             "schema": {
               "type": "string",
               "enum": [
+                "trial",
+                "practical",
+                "simulator",
+                "refresher",
+                "test_day"
+              ]
+            },
+            "required": false,
+            "name": "lessonType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "scheduled",
                 "in_progress",
                 "completed",

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { businessDate } from '@dsms/shared';
 import { Async } from '@/components/Async';
 import { SelectField, TextField } from '@/components/forms';
@@ -89,17 +89,38 @@ export function BookLessonDialog({
     { learnerId, status: 'active', limit: 20 },
     { enabled: !!learnerId && !trial },
   );
-  const learner = useSchoolQuery<{ addresses: AddressRow[] }>(
+  const learner = useSchoolQuery<{ status: string; addresses: AddressRow[] }>(
     ['learner', learnerId],
     `/learners/${learnerId}`,
     undefined,
-    { enabled: !!learnerId && pickup },
+    { enabled: !!learnerId },
   );
+  const trials = useSchoolQuery<{ data: { status: string }[] }>(
+    ['trial-lessons', learnerId],
+    '/lessons',
+    { learnerId, lessonType: 'trial', limit: 20 },
+    { enabled: !!learnerId },
+  );
+  // a trial is one-time and only for someone who has not joined: say so here, the server enforces it
+  const trialUsed = (trials.data?.data ?? []).some((l) => l.status !== 'cancelled');
+  const trialKnown = !!learner.data && !!trials.data;
+  const trialBlocked = trialKnown && (learner.data!.status !== 'prospect' || trialUsed);
+  const trialReason =
+    learner.data?.status !== 'prospect'
+      ? 'They have joined, so a trial lesson is no longer offered. Book a lesson from their course.'
+      : 'They have already had or booked their trial lesson.';
+  useEffect(() => {
+    // someone picked a learner who cannot have a trial: fall back to a normal lesson
+    if (trialBlocked && lessonType === 'trial' && !enquiryId) {
+      setLessonType('practical');
+      setSlot(null);
+    }
+  }, [trialBlocked, lessonType, enquiryId]);
   const addresses = learner.data?.addresses ?? [];
   const chosenAddress =
     addressId || (addresses.find((a) => a.isDefaultPickup) ?? addresses[0])?.id || '';
 
-  const ready = (trial ? !!learnerId : !!enrollmentId) && !past;
+  const ready = (trial ? !!learnerId : !!enrollmentId) && !past && !(trial && trialBlocked);
   const avail = useSchoolQuery<Availability>(
     [
       'availability',
@@ -133,6 +154,7 @@ export function BookLessonDialog({
     success: 'Lesson booked',
     refresh: [
       ['lessons'],
+      ['trial-lessons'],
       ['schedule-day'],
       ['enrollment-usage'],
       ['enquiry'],
@@ -181,11 +203,13 @@ export function BookLessonDialog({
             }}
             disabled={!!enquiryId}
           >
-            {['practical', 'refresher', 'trial'].map((t) => (
-              <option key={t} value={t}>
-                {humanize(t)}
-              </option>
-            ))}
+            {['practical', 'refresher', 'trial']
+              .filter((t) => t !== 'trial' || !trialBlocked || lessonType === 'trial')
+              .map((t) => (
+                <option key={t} value={t}>
+                  {humanize(t)}
+                </option>
+              ))}
           </SelectField>
           {trial ? (
             <>
@@ -275,6 +299,9 @@ export function BookLessonDialog({
             />{' '}
             Pick the learner up from home
           </label>
+        )}
+        {trial && trialBlocked && (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{trialReason}</p>
         )}
         {past && (
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">

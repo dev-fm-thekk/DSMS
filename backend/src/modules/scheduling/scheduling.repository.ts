@@ -233,6 +233,7 @@ export const listLessons = (
     instructorId?: string;
     vehicleId?: string;
     enrollmentId?: string;
+    lessonType?: string;
     status?: string;
     from?: string;
     to?: string;
@@ -263,6 +264,7 @@ export const listLessons = (
           ${args.instructorId ? sql`AND l.instructor_id = ${args.instructorId}` : sql``}
           ${args.vehicleId ? sql`AND l.vehicle_id = ${args.vehicleId}` : sql``}
           ${args.enrollmentId ? sql`AND l.enrollment_id = ${args.enrollmentId}` : sql``}
+          ${args.lessonType ? sql`AND l.lesson_type = ${args.lessonType}::lesson_type` : sql``}
           ${args.status ? sql`AND l.status = ${args.status}::lesson_status` : sql``}
           ${args.from ? sql`AND l.ends_at > ${args.from}::timestamptz` : sql``}
           ${args.to ? sql`AND l.starts_at < ${args.to}::timestamptz` : sql``}
@@ -489,9 +491,20 @@ export const findDefaultPickupAddress = (tx: Tx, learnerId: string) =>
   );
 
 export const findLearnerSummary = (tx: Tx, learnerId: string) =>
-  one<{ id: string; full_name: string; user_id: string | null }>(
+  one<{ id: string; full_name: string; user_id: string | null; status: string }>(
     tx,
-    sql`SELECT id, full_name, user_id FROM learners WHERE id = ${learnerId} AND deleted_at IS NULL`,
+    sql`SELECT id, full_name, user_id, status FROM learners WHERE id = ${learnerId} AND deleted_at IS NULL`,
+  );
+
+/** Trials this learner has already had or has coming: only one that was cancelled in good time is given back. */
+export const countUsedTrials = async (tx: Tx, learnerId: string): Promise<number> =>
+  Number(
+    (
+      await one<{ n: string }>(
+        tx,
+        sql`SELECT count(*) AS n FROM lessons WHERE learner_id = ${learnerId} AND lesson_type = 'trial' AND status <> 'cancelled'`,
+      )
+    )?.n ?? 0,
   );
 
 export const findInstructorSummary = (tx: Tx, instructorId: string) =>

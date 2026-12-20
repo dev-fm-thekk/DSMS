@@ -318,12 +318,63 @@ describe('scheduling API (integration)', () => {
       .expect(422);
   });
 
+  it('gives each person one trial lesson, and none once they have joined', async () => {
+    const p = await connectAs('platform');
+    const fg = await pick(p, ids.firstgear);
+    const learnerId = await newLearner(p, ids.firstgear, 'Trial Once Learner');
+    const trial = (startsAt: string, endsAt: string) => ({
+      lessonType: 'trial',
+      learnerId,
+      instructorId: fg.instructors[0]!,
+      vehicleId: fg.cars[0]!,
+      startsAt,
+      endsAt,
+    });
+    const book = (t: ReturnType<typeof trial>) =>
+      request(app).post(`${API}/t/firstgear/lessons`).set(ownerAuth).send(t);
+
+    const first = await book(trial('2027-08-10T03:00:00.000Z', '2027-08-10T03:45:00.000Z')).expect(
+      201,
+    );
+    // a second trial while the first is booked is refused
+    const again = await book(trial('2027-08-11T03:00:00.000Z', '2027-08-11T03:45:00.000Z')).expect(
+      422,
+    );
+    expect(again.body.error.message).toMatch(/already booked their trial/i);
+    // the lesson list can be filtered to trials (the booking screens use this)
+    const trials = await request(app)
+      .get(`${API}/t/firstgear/lessons`)
+      .query({ learnerId, lessonType: 'trial' })
+      .set(ownerAuth)
+      .expect(200);
+    expect(trials.body.data).toHaveLength(1);
+    // cancelling it in good time gives the trial back
+    await request(app)
+      .post(`${API}/t/firstgear/lessons/${first.body.id}/cancel`)
+      .set(ownerAuth)
+      .send({ reason: 'learner_request' })
+      .expect(200);
+    await book(trial('2027-08-11T03:00:00.000Z', '2027-08-11T03:45:00.000Z')).expect(201);
+
+    // once they have joined there is no trial at all
+    await p.query(`UPDATE learners SET status = 'active' WHERE id = $1`, [learnerId]);
+    const joined = await book(trial('2027-08-12T03:00:00.000Z', '2027-08-12T03:45:00.000Z')).expect(
+      422,
+    );
+    expect(joined.body.error.message).toMatch(/have not joined yet/i);
+  });
+
   it('counts late cancellation for learner and allows staff waiver', async () => {
     const p = await connectAs('platform');
     const fg = await pick(p, ids.firstgear);
     const startsAt = new Date(Date.now() + 1 * 3600_000).toISOString(); // 1h from now (< 3h cutoff)
     const endsAt = new Date(Date.now() + 1.75 * 3600_000).toISOString();
 
+    // trials are for people who have not joined: make the seeded learner a prospect with no trial yet, just to book
+    await p.query(`DELETE FROM lessons WHERE learner_id = $1 AND lesson_type = 'trial'`, [
+      fg.learner,
+    ]);
+    await p.query(`UPDATE learners SET status = 'prospect' WHERE id = $1`, [fg.learner]);
     const booked = await request(app)
       .post(`${API}/t/firstgear/lessons`)
       .set(ownerAuth)
@@ -336,6 +387,7 @@ describe('scheduling API (integration)', () => {
         endsAt,
       })
       .expect(201);
+    await p.query(`UPDATE learners SET status = 'active' WHERE id = $1`, [fg.learner]);
 
     const cancelled = await request(app)
       .post(`${API}/t/firstgear/lessons/${booked.body.id}/cancel`)
