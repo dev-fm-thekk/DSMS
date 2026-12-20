@@ -395,7 +395,7 @@ A separate area (`/platform` in the web app, `/api/v1/platform/*` in the API) fo
 | FE UI | Tailwind CSS v4 + shadcn/ui + lucide icons, TanStack Table, Recharts, dnd-kit (drag lessons), signature_pad, date-fns + date-fns-tz | |
 | FE forms | React Hook Form + Zod resolver | Shared schemas |
 | FE offline | vite-plugin-pwa (Workbox), Dexie (IndexedDB) outbox | |
-| Tooling | ESLint (flat config, `eslint-plugin-boundaries`), Prettier, Husky + lint-staged, commitlint (Conventional Commits) | |
+| Tooling | ESLint (flat config, `eslint-plugin-boundaries`), Prettier, Husky + lint-staged | |
 | CI | GitHub Actions: install → lint → typecheck → test → build | |
 | Containers | Dockerfiles for backend and frontend (nginx), `docker-compose.yml` for prod-like local | |
 
@@ -419,7 +419,7 @@ final-hack/
 ├─ README.md
 ├─ package.json                 # root scripts: dev, build, lint, test, db:*
 ├─ pnpm-workspace.yaml          # shared, backend, frontend
-├─ .nvmrc  .editorconfig  .gitignore  .prettierrc  commitlint.config.js
+├─ .nvmrc  .editorconfig  .gitignore  .prettierrc
 ├─ .github/
 │  ├─ workflows/ci.yml
 │  ├─ CODEOWNERS                # module ownership (see §13.1)
@@ -2603,7 +2603,7 @@ H21 ─ H24 Phase 5  Hardening + demo           ── H23 code freeze, H23–H2
 
 | Dev A | Dev B |
 |---|---|
-| pnpm workspace, root scripts, ESLint (incl. boundary rules for `withPlatform`), Prettier, Husky, commitlint, CI workflow | Drizzle table schemas for **B's modules** (instructors, fleet, scheduling, progress, assessments, notifications) incl. `tenantRef()` composite-FK helper |
+| pnpm workspace, root scripts, ESLint (incl. boundary rules for `withPlatform`), Prettier, Husky, CI workflow | Drizzle table schemas for **B's modules** (instructors, fleet, scheduling, progress, assessments, notifications) incl. `tenantRef()` composite-FK helper |
 | `shared/`: enums, money (GST maths), time (tenant-timezone helpers), errors, settings registry, tenancy rules (slug, reserved words), common schemas | Custom SQL migration: exclusion constraints, generated `during` columns, triggers (§6.6), views (§6.5), `app.current_tenant_id()`, **RLS block for every tenant table**, library-table policies, `next_tenant_code()` |
 | Backend skeleton: env, logger, request context (user + tenant), error handler (23P01 → 409), validation, OpenAPI | **CI guard** (§6.9): fails on a tenant table without forced RLS, a non-composite tenant FK, or an unclassified new table |
 | Drizzle schemas for **A's modules + platform tables** (`tenants`, `plans`, `platform_admins`, memberships); generates and applies the single initial migration at ~H3.5, with the three roles | Reference seed: platform (plans, library skills, ~100 questions, platform admin) + `provisionTenant`-based seeds for **FirstGear** (12 cars, 6 scooters, 2 simulators, 10 instructors, rosters, rates, one user per role) |
@@ -2616,7 +2616,7 @@ Built and verified (all by `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm bui
 
 | Area | Delivered |
 |---|---|
-| Workspace | pnpm monorepo (`shared`, `backend`), ESLint with tenancy guard rails, Prettier, Husky + lint-staged + commitlint, CI workflow, CODEOWNERS, PR template, README, 3 ADRs |
+| Workspace | pnpm monorepo (`shared`, `backend`), ESLint with tenancy guard rails, Prettier, Husky + lint-staged, CI workflow, CODEOWNERS, PR template, README, 3 ADRs |
 | `shared` | All 85 enums, error catalogue, money + GST maths, tenant-timezone time helpers, settings registry, slug rules, plan defaults, permission matrix, common + auth Zod schemas |
 | Database | 74 tables, 8 SQL migrations: enums, tables, composite FKs, functions, RLS + generic triggers, business triggers (invoice immutability, DL test window, payment allocations, last owner, per-school codes), 15 views, security grants. Roles/extensions via `db:bootstrap`. Drizzle schema introspected (`schema.generated.ts`) |
 | Tenancy core | `withTenant` / `withPlatform`, tenant resolver (`/t/:slug`, token `tid`, live membership, suspension), runtime-role startup self-check, `provisionTenant()` |
@@ -2800,7 +2800,7 @@ Implemented under `backend/src/modules/` with shared Zod schemas in `shared/src/
 
 - **Tenancy in review:** reviewers check the three tenancy rules from §13.2 on every PR (no raw pool, new tables get RLS + composite FKs, isolation test present).
 - **Branches:** `main` is always deployable. Short-lived branches `feat/<module>-<thing>`, `fix/…`, `chore/…`. Squash merge.
-- **Commits:** Conventional Commits (`feat(scheduling): add availability endpoint`).
+- **Commits:** any clear message (the style `feat(scheduling): add availability endpoint` is a habit, no longer enforced).
 - **PRs:** small (< 400 lines where possible), template with "what / why / how tested / screenshots", CI green, one approval.
 - **Migrations:** pull `main` → generate → commit migration + schema in the same PR. If two PRs both add migrations, the second rebases, deletes its generated file, regenerates. Announce migration PRs in chat. Never edit a merged migration.
 - **Syncs:** 10-minute sync at every gate (H4, H10, H12, H14, H21) plus a quick check-in at H7 and H17: done / next / blocked / contract changes. Decisions go to `docs/adr/` (5-line ADRs).

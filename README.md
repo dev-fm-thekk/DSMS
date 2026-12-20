@@ -123,4 +123,4 @@ test/                      db (schema guard, isolation, constraints) and api (au
 ## Notes
 
 - TypeScript is pinned to 6.0 because `typescript-eslint` does not support 7.x yet. Typecheck passes on both.
-- Git hooks (lint-staged, commitlint) skip quietly if pnpm is missing.
+- The git hook (lint-staged) skips quietly if pnpm is missing.
