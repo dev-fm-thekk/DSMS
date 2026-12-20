@@ -65,7 +65,7 @@ export function InstallBanner() {
     <div
       role="region"
       aria-label="Install the app"
-      className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg md:bottom-4 md:left-auto md:mr-4"
+      className="anim-fade-up fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xl md:bottom-4 md:left-auto md:mr-4"
     >
       <Download className="size-5 shrink-0 text-brand" aria-hidden />
       <p className="flex-1 text-sm">

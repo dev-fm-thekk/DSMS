@@ -25,15 +25,15 @@ export function DataTable<T>({
 }) {
   if (rows.length === 0) return <EmptyState title={empty} />;
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="anim-fade overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
           <tr>
             {columns.map((c) => (
               <th
                 key={c.header}
                 scope="col"
-                className={clsx('px-3 py-2 font-medium', c.align === 'right' && 'text-right')}
+                className={clsx('px-3 py-2.5 font-medium', c.align === 'right' && 'text-right')}
               >
                 {c.header}
               </th>
@@ -41,17 +41,21 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {rows.map((r) => (
+          {rows.map((r, i) => (
             <tr
               key={rowKey(r)}
               onClick={onRowClick ? () => onRowClick(r) : undefined}
-              className={clsx(onRowClick && 'cursor-pointer hover:bg-slate-50')}
+              style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
+              className={clsx(
+                'anim-fade-up transition-colors duration-100',
+                onRowClick && 'cursor-pointer hover:bg-slate-50 active:bg-slate-100',
+              )}
             >
               {columns.map((c) => (
                 <td
                   key={c.header}
                   className={clsx(
-                    'px-3 py-2',
+                    'px-3 py-2.5',
                     c.align === 'right' && 'text-right tabular-nums',
                     c.className,
                   )}

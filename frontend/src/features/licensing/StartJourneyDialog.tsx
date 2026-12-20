@@ -36,11 +36,12 @@ export function StartJourneyDialog({
   const [licenceClass, setLicenceClass] = useState('lmv');
   const [enrollmentId, setEnrollmentId] = useState('');
   const search = text.trim();
+  // with nothing typed the newest learners are listed, so there is always someone to pick
   const hits = useSchoolQuery<{ data: Hit[] }>(
     ['learners-licence-search', search],
     '/learners',
-    { q: search, limit: 8 },
-    { enabled: !learner && search.length >= 2 },
+    { q: search.length >= 2 ? search : undefined, limit: 8 },
+    { enabled: !learner && (search.length === 0 || search.length >= 2) },
   );
   const enrollments = useSchoolQuery<{ data: EnrollmentHit[] }>(
     ['enrollments-licence-pick', learner?.id ?? ''],
@@ -100,8 +101,11 @@ export function StartJourneyDialog({
               onChange={setText}
               autoFocus
             />
-            {search.length >= 2 && hits.data && (
-              <ul className="mt-2 max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+            {search.length === 1 && (
+              <p className="mt-2 text-xs text-slate-500">Type one more letter or digit.</p>
+            )}
+            {(search.length === 0 || search.length >= 2) && hits.data && (
+              <ul className="mt-2 max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
                 {hits.data.data.length === 0 && (
                   <li className="p-3 text-sm text-slate-500">Nobody found.</li>
                 )}

@@ -20,6 +20,9 @@ export interface Lesson {
   endsAt: string;
   pickupRequired: boolean;
   billingStatus: string;
+  /** the car's reading when the lesson started / ended, once it has */
+  startOdometerKm?: number | null;
+  endOdometerKm?: number | null;
 }
 
 /** The instructor's day: every lesson with time, learner, car and whether to pick them up. */

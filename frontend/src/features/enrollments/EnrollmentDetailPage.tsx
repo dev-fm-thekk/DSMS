@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import { formatDate, humanize } from '@/lib/format';
 import { useSchoolAction } from '@/lib/hooks';
-import { openPdf } from '@/lib/pdf';
+import { openFileLink } from '@/lib/pdf';
 import { toast } from '@/lib/toast';
 import { useSchoolQuery, useTenant } from '@/features/tenant/TenantContext';
 import { PlanDialog } from './PlanDialog';
@@ -375,7 +375,7 @@ function AgreementCard({
           <Button
             variant="secondary"
             className="mt-2"
-            onClick={() => void openPdf(slug, `/enrollments/${e.id}/agreement/pdf`)}
+            onClick={() => void openFileLink(slug, `/enrollments/${e.id}/agreement/pdf`)}
           >
             <FileText className="size-4" aria-hidden /> Signed PDF
           </Button>

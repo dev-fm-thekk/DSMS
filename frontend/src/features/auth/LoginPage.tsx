@@ -1,6 +1,8 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { Button, Card, Field, Input } from '@/components/ui';
+import { AuthShell } from './AuthShell';
 import { loginWithPassword, requestOtp, verifyOtp } from '@/lib/auth';
 import { errorText } from '@/lib/query';
 import { useSession } from '@/lib/session';
@@ -17,18 +19,31 @@ export function LoginPage() {
   const done = () => void navigate('/', { replace: true });
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-5">
-      <div className="text-center">
-        <img src="/icon.svg" alt="" className="mx-auto size-14" />
-        <h1 className="mt-3 text-2xl font-semibold">Driving School</h1>
-        <p className="text-sm text-slate-500">Sign in to your school</p>
-      </div>
-      <Card className="space-y-4">
+    <AuthShell
+      title="Driving School"
+      subtitle="Sign in to your school"
+      footer={
+        <p className="text-sm text-slate-600">
+          Running a driving school?{' '}
+          <Link to="/signup" className="font-medium text-brand underline-offset-4 hover:underline">
+            Start your free trial
+          </Link>
+        </p>
+      }
+    >
+      <Card className="space-y-5 p-5">
         <div
           role="tablist"
           aria-label="Sign-in method"
-          className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium"
+          className="relative grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium"
         >
+          <span
+            aria-hidden
+            className={clsx(
+              'absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-white shadow-sm transition-transform duration-200 ease-out',
+              mode === 'phone' && 'translate-x-full',
+            )}
+          />
           {(
             [
               ['staff', 'Email and password'],
@@ -41,29 +56,26 @@ export function LoginPage() {
               aria-selected={mode === m}
               onClick={() => setMode(m)}
               className={clsx(
-                'min-h-10 rounded-md',
-                mode === m ? 'bg-white shadow-sm' : 'text-slate-600',
+                'relative z-10 min-h-10 rounded-md transition-colors duration-150',
+                mode === m ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800',
               )}
             >
               {label}
             </button>
           ))}
         </div>
-        {mode === 'staff' ? <PasswordForm onDone={done} /> : <PhoneForm onDone={done} />}
+        <div key={mode} className="anim-fade">
+          {mode === 'staff' ? <PasswordForm onDone={done} /> : <PhoneForm onDone={done} />}
+        </div>
       </Card>
-      <p className="text-center text-sm text-slate-600">
-        Running a driving school?{' '}
-        <Link to="/signup" className="text-brand underline">
-          Start your free trial
-        </Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 }
 
 function PasswordForm({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [reveal, setReveal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -96,14 +108,26 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
       </Field>
       <Field label="Password" error={error}>
         {(id) => (
-          <Input
-            id={id}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className="relative">
+            <Input
+              id={id}
+              type={reveal ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pr-11"
+            />
+            <button
+              type="button"
+              aria-label={reveal ? 'Hide password' : 'Show password'}
+              aria-pressed={reveal}
+              onClick={() => setReveal((r) => !r)}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-400 transition-colors hover:text-slate-700"
+            >
+              {reveal ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+            </button>
+          </div>
         )}
       </Field>
       <Button type="submit" loading={busy} className="w-full">
@@ -184,7 +208,7 @@ function PhoneForm({ onDone }: { onDone: () => void }) {
             autoFocus
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="text-center text-xl tracking-[0.4em]"
+            className="text-center text-2xl font-medium tracking-[0.5em]"
           />
         )}
       </Field>
@@ -193,7 +217,7 @@ function PhoneForm({ onDone }: { onDone: () => void }) {
       </Button>
       <button
         type="button"
-        className="w-full text-sm text-slate-600 underline"
+        className="w-full text-sm text-slate-600 underline-offset-4 transition-colors hover:text-slate-900 hover:underline"
         onClick={() => {
           setSent(false);
           setCode('');

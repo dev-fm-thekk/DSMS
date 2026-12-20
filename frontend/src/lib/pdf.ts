@@ -30,6 +30,15 @@ export async function openPdf(slug: string, path: string): Promise<void> {
 }
 
 /**
+ * Open a file the API hands out as a short-lived link: the endpoint answers with `{ url }` (JSON), and the file is at
+ * that address. (A signed agreement or an uploaded document works this way; an invoice streams the PDF itself and uses
+ * openPdf.)
+ */
+export async function openFileLink(slug: string, path: string): Promise<void> {
+  await openInNewTab(async () => (await school(slug).get<{ url: string }>(path)).url);
+}
+
+/**
  * Fetch a PDF and save it to the device. Works on phones and with pop-ups blocked, where opening a new tab does not
  * (a phone browser often cannot show a PDF in a new tab at all).
  */

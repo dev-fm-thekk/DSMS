@@ -4,6 +4,13 @@ import { Button, Modal } from '@/components/ui';
 import { humanize, methodLabel, toPaise } from '@/lib/format';
 import { useSchoolAction } from '@/lib/hooks';
 
+/** Now, in the form "2026-12-20T09:30" that a date-and-time box wants (the person's own clock). */
+const nowForInput = (): string => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+
 const REFRESH = [
   ['vehicle'],
   ['vehicles'],
@@ -98,6 +105,7 @@ export function FuelDialog({
   const [odo, setOdo] = useState(odometerKm != null ? String(odometerKm) : '');
   const [unit, setUnit] = useState('litre');
   const [method, setMethod] = useState('cash');
+  const [when, setWhen] = useState(nowForInput);
   const act = useSchoolAction({ success: 'Fuel logged', refresh: REFRESH });
   const paise = toPaise(cost);
   return (
@@ -111,6 +119,7 @@ export function FuelDialog({
             {
               path: `/vehicles/${vehicleId}/fuel-logs`,
               body: {
+                filledAt: new Date(when).toISOString(),
                 quantity: Number(qty),
                 unit,
                 costPaise: paise,
@@ -122,6 +131,14 @@ export function FuelDialog({
           );
         }}
       >
+        <TextField
+          label="When"
+          type="datetime-local"
+          required
+          max={nowForInput()}
+          value={when}
+          onChange={setWhen}
+        />
         <div className="grid grid-cols-2 gap-3">
           <TextField label="Quantity" inputMode="decimal" required value={qty} onChange={setQty} />
           <SelectField label="Unit" value={unit} onChange={setUnit}>

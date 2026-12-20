@@ -62,7 +62,7 @@ function Bars({
           </div>
           <div className="mt-1 h-1.5 rounded-full bg-slate-100">
             <div
-              className="h-1.5 rounded-full bg-brand"
+              className="anim-grow h-1.5 rounded-full bg-brand"
               style={{ width: `${Math.round((100 * r.value) / max)}%` }}
             />
           </div>

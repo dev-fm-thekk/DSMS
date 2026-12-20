@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { CalendarClock, GraduationCap, IdCard, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Async } from '@/components/Async';
 import { Badge, Card, EmptyState, MoneyText, PageHeader, StatusBadge } from '@/components/ui';
@@ -55,7 +56,7 @@ export function LearnerHome() {
                     aria-pressed={l.id === learner.id}
                     onClick={() => setPicked(l.id)}
                     className={clsx(
-                      'min-h-10 shrink-0 rounded-full border px-4 text-sm',
+                      'min-h-10 shrink-0 rounded-full border px-4 text-sm transition-colors duration-150',
                       l.id === learner.id
                         ? 'border-brand bg-brand text-white'
                         : 'border-slate-300 bg-white',
@@ -91,7 +92,10 @@ function NextLesson({ learnerId }: { learnerId: string }) {
   });
   return (
     <Card>
-      <h2 className="mb-1 text-sm font-medium text-slate-500">Next lesson</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-slate-500">
+        <CalendarClock className="size-4 text-slate-400" aria-hidden />
+        Next lesson
+      </h2>
       <Async query={q}>
         {(r) => {
           const next = [...r.data].sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
@@ -142,7 +146,10 @@ function CourseCountdown({ learnerId }: { learnerId: string }) {
   );
   return (
     <Card>
-      <h2 className="mb-1 text-sm font-medium text-slate-500">My course</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-slate-500">
+        <GraduationCap className="size-4 text-slate-400" aria-hidden />
+        My course
+      </h2>
       <Async query={list}>
         {(r) => {
           const e = r.data[0];
@@ -165,7 +172,7 @@ function CourseCountdown({ learnerId }: { learnerId: string }) {
                     aria-valuemax={lessons.total}
                   >
                     <div
-                      className="h-2 rounded-full bg-brand"
+                      className="anim-grow h-2 rounded-full bg-brand"
                       style={{
                         width: `${Math.min(100, Math.round((100 * lessons.consumed) / Math.max(1, lessons.total)))}%`,
                       }}
@@ -194,7 +201,10 @@ function Money({ learnerId }: { learnerId: string }) {
   );
   return (
     <Card>
-      <h2 className="mb-1 text-sm font-medium text-slate-500">Fees</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-slate-500">
+        <Wallet className="size-4 text-slate-400" aria-hidden />
+        Fees
+      </h2>
       <Async query={q}>
         {(s) =>
           s.balancePaise === 0 ? (
@@ -236,7 +246,10 @@ function LicenceStatus({ learnerId }: { learnerId: string }) {
   });
   return (
     <Card>
-      <h2 className="mb-1 text-sm font-medium text-slate-500">Licence</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-slate-500">
+        <IdCard className="size-4 text-slate-400" aria-hidden />
+        Licence
+      </h2>
       <Async query={q}>
         {(r) => {
           const j = r.data[0];

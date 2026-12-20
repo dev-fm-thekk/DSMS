@@ -11,14 +11,14 @@ export function UpdateToast() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-slate-900 p-3 text-sm text-white shadow-lg"
+      className="anim-slide-down fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 shadow-xl"
     >
       <p className="flex-1">A new version is ready.</p>
       <Button size="sm" onClick={() => void updateServiceWorker(true)}>
         Reload
       </Button>
       <button
-        className="px-2 text-slate-300 hover:text-white"
+        className="rounded-lg px-2 py-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
         onClick={() => setNeedRefresh(false)}
       >
         Later

@@ -173,7 +173,7 @@ function Overview({ l }: { l: Learner }) {
   const [address, setAddress] = useState<Address | 'new' | null>(null);
   const [addingGuardian, setAddingGuardian] = useState(false);
   const small =
-    'inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-brand hover:underline';
+    'inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-left text-sm font-medium text-brand underline-offset-4 transition-colors hover:bg-brand/5 hover:underline';
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card>

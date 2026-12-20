@@ -110,7 +110,7 @@ export function SchedulePage() {
                         <li key={l.id}>
                           <button
                             onClick={() => setOpen(l)}
-                            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 text-left hover:bg-slate-50"
+                            className="group flex min-h-12 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 border-l-[3px] border-l-brand bg-white p-2.5 text-left transition-[background-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:bg-slate-50 hover:shadow-sm active:translate-y-0"
                           >
                             <span>
                               <span className="block text-sm font-medium">

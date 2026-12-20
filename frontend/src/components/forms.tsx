@@ -5,10 +5,9 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
-import { Field, Input } from './ui';
+import { Field, fieldClass, Input } from './ui';
 
-const base =
-  'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand/30';
+const base = fieldClass;
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
@@ -108,7 +107,10 @@ export function Tabs<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div
+      role="tablist"
+      className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200"
+    >
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -116,10 +118,10 @@ export function Tabs<T extends string>({
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
           className={clsx(
-            'min-h-10 shrink-0 border-b-2 px-3 text-sm font-medium',
+            '-mb-px min-h-10 shrink-0 border-b-2 px-3 text-sm font-medium transition-colors duration-150',
             value === t.id
               ? 'border-brand text-brand'
-              : 'border-transparent text-slate-600 hover:text-slate-900',
+              : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900',
           )}
         >
           {t.label}

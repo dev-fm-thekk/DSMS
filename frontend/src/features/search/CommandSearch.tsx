@@ -47,7 +47,7 @@ export function CommandSearch({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <Modal open={open} onClose={onClose} title="Find a learner">
-      <div className="flex items-center gap-2 rounded-lg border border-slate-300 px-3">
+      <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 shadow-sm transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10">
         <Search className="size-4 text-slate-400" aria-hidden />
         <input
           ref={input}
@@ -55,7 +55,7 @@ export function CommandSearch({ open, onClose }: { open: boolean; onClose: () =>
           onChange={(e) => setText(e.target.value)}
           placeholder="Name, phone number or code"
           aria-label="Search learners"
-          className="min-h-11 w-full bg-transparent text-base outline-none"
+          className="min-h-11 w-full bg-transparent text-base outline-none placeholder:text-slate-400"
         />
       </div>
       <div className="mt-3 min-h-24">
@@ -73,7 +73,7 @@ export function CommandSearch({ open, onClose }: { open: boolean; onClose: () =>
             <li key={h.id}>
               <button
                 onClick={() => go(h)}
-                className="flex w-full items-center justify-between gap-3 px-1 py-2 text-left hover:bg-slate-50"
+                className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors duration-100 hover:bg-slate-50 active:bg-slate-100"
               >
                 <span>
                   <span className="block font-medium">{h.fullName}</span>

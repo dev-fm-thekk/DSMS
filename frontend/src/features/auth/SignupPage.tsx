@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { GST_STATES } from '@dsms/shared';
 import { SelectField, TextField } from '@/components/forms';
 import { Button, Card } from '@/components/ui';
+import { AuthShell } from './AuthShell';
 import { api } from '@/lib/api';
 import { signupSchool } from '@/lib/auth';
 import { money } from '@/lib/format';
@@ -110,13 +111,8 @@ export function SignupPage() {
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-xl space-y-5 p-5">
-      <div className="text-center">
-        <img src="/icon.svg" alt="" className="mx-auto size-14" />
-        <h1 className="mt-3 text-2xl font-semibold">Start your driving school</h1>
-        <p className="text-sm text-slate-500">Free 14-day trial. No card needed.</p>
-      </div>
-      <Card>
+    <AuthShell wide title="Start your driving school" subtitle="Free 14-day trial. No card needed.">
+      <Card className="p-5">
         <form className="space-y-3" onSubmit={(e) => void submit(e)}>
           <h2 className="font-medium">Your school</h2>
           <TextField label="School name" required value={f.name} onChange={set('name')} />
@@ -230,10 +226,10 @@ export function SignupPage() {
         </Card>
       )}
       <p className="text-center text-sm">
-        <Link className="text-brand underline" to="/login">
+        <Link className="font-medium text-brand underline-offset-4 hover:underline" to="/login">
           I already have an account
         </Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

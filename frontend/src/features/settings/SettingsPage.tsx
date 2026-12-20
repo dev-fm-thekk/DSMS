@@ -286,7 +286,7 @@ function PlanTab() {
                   {max && (
                     <div className="mt-1 h-1.5 rounded-full bg-slate-100">
                       <div
-                        className={`h-1.5 rounded-full ${used >= max ? 'bg-red-500' : 'bg-brand'}`}
+                        className={`anim-grow h-1.5 rounded-full ${used >= max ? 'bg-red-500' : 'bg-brand'}`}
                         style={{ width: `${Math.min(100, (100 * used) / max)}%` }}
                       />
                     </div>

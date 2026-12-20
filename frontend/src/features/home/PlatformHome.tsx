@@ -88,7 +88,10 @@ export function PlatformHome() {
                 header: '',
                 cell: (s) => (
                   <span className="flex flex-wrap items-center justify-end gap-2">
-                    <Link className="text-brand underline" to={`/t/${s.slug}`}>
+                    <Link
+                      className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-brand transition-colors hover:bg-brand/5"
+                      to={`/t/${s.slug}`}
+                    >
                       Open
                     </Link>
                     {s.status === 'suspended' ? (

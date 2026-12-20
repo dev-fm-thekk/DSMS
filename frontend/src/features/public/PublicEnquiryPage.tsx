@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router';
+import { Avatar, CheckIcon } from '@/components/art';
 import { SelectField, TextField, TextareaField } from '@/components/forms';
 import { Button, Card, ErrorState, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -71,15 +72,23 @@ export function PublicEnquiryPage() {
   }
 
   return (
-    <main className="mx-auto max-w-lg p-4">
-      <h1 className="mt-6 text-2xl font-semibold">{s.name}</h1>
-      <p className="mb-4 text-slate-600">{[s.city, s.phone].filter(Boolean).join(' · ')}</p>
+    <main className="anim-fade-up mx-auto max-w-lg p-4">
+      <div className="mb-5 mt-6 flex items-center gap-3">
+        <Avatar name={s.name} className="size-12 text-lg" />
+        <div>
+          <h1 className="text-2xl font-semibold">{s.name}</h1>
+          <p className="text-slate-600">{[s.city, s.phone].filter(Boolean).join(' · ')}</p>
+        </div>
+      </div>
       {state.reference ? (
-        <Card>
-          <p className="font-medium">Thank you! We have your details.</p>
-          <p className="mt-1 text-sm text-slate-600">
-            The school will call you soon. Your reference is {state.reference}.
-          </p>
+        <Card className="anim-pop flex items-start gap-3">
+          <CheckIcon className="mt-0.5 size-7 shrink-0 text-emerald-600" />
+          <div>
+            <p className="font-medium">Thank you! We have your details.</p>
+            <p className="mt-1 text-sm text-slate-600">
+              The school will call you soon. Your reference is {state.reference}.
+            </p>
+          </div>
         </Card>
       ) : (
         <Card>

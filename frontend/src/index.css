@@ -11,16 +11,94 @@
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
+/*
+ * One neutral scale for the whole app. Screens say "slate" everywhere; here slate is a quiet, almost colourless grey
+ * so text is near-black on near-white and borders are hairlines. Change the look in one place.
+ */
+@theme {
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e7e7ea;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525b;
+  --color-slate-700: #3f3f46;
+  --color-slate-800: #27272a;
+  --color-slate-900: #18181b;
+  --color-slate-950: #09090b;
+  --shadow-sm: 0 1px 2px 0 rgb(24 24 27 / 0.04);
+  --shadow-xl: 0 12px 32px -8px rgb(24 24 27 / 0.18), 0 2px 6px -2px rgb(24 24 27 / 0.08);
 }
 
-body {
-  background: #f8fafc;
-  color: #0f172a;
-  -webkit-tap-highlight-color: transparent;
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: #fafafa;
+    color: #18181b;
+    font-feature-settings:
+      'cv11' 1,
+      'ss01' 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 18%, white);
+  }
+
+  /* a thin, quiet scrollbar where the browser allows it */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d4d4d8 transparent;
+  }
+
+  /* keyboard focus is always visible, mouse focus stays calm */
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--brand) 55%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* drop-downs get our own chevron (a small drawing) instead of each browser's arrow */
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 1.1rem;
+    cursor: pointer;
+  }
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  /* ticks and radio buttons wear the school's colour */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--brand);
+    cursor: pointer;
+  }
+}
+
+/* room for the chevron (outside the base layer so it wins over a box's own horizontal padding) */
+select {
+  padding-right: 2.4rem;
 }
 
 /* phones with a notch or a home bar */
@@ -29,4 +107,189 @@ body {
 }
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ── motion ───────────────────────────────────────────────────────────────── */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes road {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes swing {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(14deg);
+  }
+  50% {
+    transform: rotate(-11deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ping-once {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.anim-fade {
+  animation: fade-in 0.2s ease-out both;
+}
+.anim-fade-up {
+  animation: fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-pop {
+  animation: pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-slide-down {
+  animation: slide-down 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-slide-right {
+  animation: slide-right 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-pulse {
+  animation: soft-pulse 1.4s ease-in-out infinite;
+}
+.anim-bob {
+  animation: bob 3.6s ease-in-out infinite;
+}
+.anim-road {
+  animation: road 1.4s linear infinite;
+}
+.anim-grow {
+  transform-origin: left center;
+  animation: grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+.anim-draw {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: draw 0.4s 0.1s ease-out forwards;
+}
+
+/* every screen eases in when it opens */
+.page-in > * {
+  animation: fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.page-in > *:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.page-in > *:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.page-in > *:nth-child(n + 4) {
+  animation-delay: 0.12s;
+}
+
+/* a hover on the bell rings it */
+.bell:hover svg {
+  transform-origin: 50% 0;
+  animation: swing 0.6s ease-in-out;
+}
+
+/* dialogs: the box rises in, the page behind dims */
+dialog[open] {
+  animation: pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+dialog[open]::backdrop {
+  animation: fade-in 0.2s ease-out both;
+}
+
+/* people who ask their device for less motion get none */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -172,6 +172,7 @@ export function LessonDialog({ lesson, onClose }: { lesson: Lesson; onClose: () 
         <FuelDialog
           vehicleId={lesson.vehicleId}
           vehicleName={lesson.vehicleName}
+          odometerKm={lesson.endOdometerKm ?? lesson.startOdometerKm}
           onClose={() => setCarDialog(null)}
         />
       )}
