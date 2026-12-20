@@ -287,21 +287,39 @@ export function MobileLayout({ children }: { children: ReactNode }) {
 /** The platform operator's own area (not inside any school). */
 export function PlatformLayout() {
   const user = useSession((s) => s.user);
+  const tab = ({ isActive }: { isActive: boolean }) =>
+    clsx(
+      '-mb-px flex h-14 items-center border-b-2 px-3 text-sm font-medium transition-colors duration-150',
+      isActive
+        ? 'border-brand text-slate-900'
+        : 'border-transparent text-slate-500 hover:text-slate-900',
+    );
   return (
     <div className="min-h-screen">
-      <header className="flex h-14 items-center gap-4 border-b border-slate-200 bg-white px-4">
-        <Link to="/platform" className="flex items-center gap-2 font-semibold text-slate-900">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/85 px-4 backdrop-blur">
+        <Link to="/platform" className="mr-3 flex items-center gap-2 font-semibold text-slate-900">
           <LogoMark className="size-7" />
-          Platform admin
+          <span className="hidden sm:inline">Platform admin</span>
         </Link>
-        <Link
-          to="/schools"
-          className="rounded-lg px-2 py-1 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-        >
-          My schools
-        </Link>
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          <span className="hidden text-slate-600 sm:inline">{user?.fullName}</span>
+        <nav aria-label="Platform" className="flex">
+          <NavLink to="/platform" end className={tab}>
+            Schools
+          </NavLink>
+          <NavLink to="/platform/plans" className={tab}>
+            Plans
+          </NavLink>
+          <NavLink to="/platform/activity" className={tab}>
+            Activity
+          </NavLink>
+        </nav>
+        <div className="ml-auto flex items-center gap-2 text-sm">
+          <Link
+            to="/schools"
+            className="hidden rounded-lg px-2 py-1 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:block"
+          >
+            My schools
+          </Link>
+          <span className="hidden text-slate-600 md:inline">{user?.fullName}</span>
           <button
             aria-label="Sign out"
             className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"

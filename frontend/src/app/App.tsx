@@ -6,7 +6,10 @@ import { SignupPage } from '@/features/auth/SignupPage';
 import { SchoolPickerPage } from '@/features/auth/SchoolPickerPage';
 import { InstructorHome } from '@/features/home/InstructorHome';
 import { LearnerHome } from '@/features/home/LearnerHome';
-import { PlatformHome } from '@/features/home/PlatformHome';
+import { PlatformActivityPage } from '@/features/platform/PlatformActivityPage';
+import { PlatformPlansPage } from '@/features/platform/PlatformPlansPage';
+import { PlatformSchoolPage } from '@/features/platform/PlatformSchoolPage';
+import { PlatformSchoolsPage } from '@/features/platform/PlatformSchoolsPage';
 import { ProfilePage } from '@/features/home/ProfilePage';
 import { StaffHome } from '@/features/home/StaffHome';
 import { BillingPage } from '@/features/billing/BillingPage';
@@ -110,7 +113,10 @@ export function AppRoutes() {
             </RequirePlatformAdmin>
           }
         >
-          <Route index element={<PlatformHome />} />
+          <Route index element={<PlatformSchoolsPage />} />
+          <Route path="schools/:id" element={<PlatformSchoolPage />} />
+          <Route path="plans" element={<PlatformPlansPage />} />
+          <Route path="activity" element={<PlatformActivityPage />} />
         </Route>
         <Route path="/t/:slug" element={<TenantRoute />}>
           <Route index element={<RoleHome />} />

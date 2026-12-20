@@ -117,5 +117,6 @@ export const updatePlanSchema = z.object({
 
 export const listPlatformAuditQuerySchema = paginationQuerySchema.extend({
   tenantId: idSchema.optional(),
-  entityType: z.string().trim().max(60).optional(),
+  /** one kind of record, or several separated by commas */
+  entityType: z.string().trim().max(120).optional(),
 });

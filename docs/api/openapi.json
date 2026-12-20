@@ -9280,7 +9280,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 60
+              "maxLength": 120
             },
             "required": false,
             "name": "entityType",

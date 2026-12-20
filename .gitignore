@@ -13,3 +13,5 @@ backend/storage/
 
 # drizzle-kit scratch output (the real file is src/db/schema.generated.ts)
 backend/src/db/.drizzle-pull/
+
+demo-video/

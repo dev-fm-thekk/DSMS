@@ -74,6 +74,15 @@ describe('platform admin module', () => {
       .expect(201);
     const tenantId = created.body.id as string;
 
+    // the operator can see who owns the school and how to reach the school, not its learners or invoices
+    const detail = await request(app)
+      .get(`${API}/platform/tenants/${tenantId}`)
+      .set(platformAuth)
+      .expect(200);
+    expect(detail.body.owners).toHaveLength(1);
+    expect(detail.body.owners[0]).toMatchObject({ full_name: 'PA Test Owner', email });
+    expect(detail.body).toMatchObject({ address: '123 Test Road, Pune', invoice_prefix: 'PA' });
+
     // Duplicate slug is rejected with 409 SLUG_TAKEN
     const dup = await request(app)
       .post(`${API}/platform/tenants`)
@@ -125,6 +134,21 @@ describe('platform admin module', () => {
       .set(platformAuth)
       .expect(200);
     expect(audit.body.data.length).toBeGreaterThanOrEqual(3);
+
+    // each row says who did it and which school it is about, and several kinds can be asked for at once
+    const first = audit.body.data[0];
+    expect(first.tenant_name).toBeTruthy();
+    expect(first.actor_name).toBeTruthy();
+    const twoKinds = await request(app)
+      .get(`${API}/platform/audit?tenantId=${tenantId}&entityType=tenant,tenant_plan`)
+      .set(platformAuth)
+      .expect(200);
+    expect(twoKinds.body.data.length).toBeGreaterThanOrEqual(3);
+    expect(
+      twoKinds.body.data.every((r: { entity_type: string }) =>
+        ['tenant', 'tenant_plan'].includes(r.entity_type),
+      ),
+    ).toBe(true);
 
     // Ensure platform admin cannot use a tenant-less token on tenant routes
     const pa = await loginStaff(app, DEV_USERS.platformAdmin.email);

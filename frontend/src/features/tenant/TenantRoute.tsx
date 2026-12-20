@@ -36,6 +36,7 @@ function useBrand(colour: string | null | undefined) {
 export function TenantRoute() {
   const { slug = '' } = useParams();
   const tenant = useSession((s) => s.tenant);
+  const isPlatformAdmin = useSession((s) => s.user?.isPlatformAdmin);
   const ready = tenant?.slug === slug;
   const [noAccess, setNoAccess] = useState(false);
 
@@ -64,9 +65,23 @@ export function TenantRoute() {
   if (noAccess)
     return (
       <div className="mx-auto max-w-md p-6">
-        <ErrorState message="You do not have access to this school." />
-        <p className="mt-3 text-center text-sm">
-          <Link to="/schools" className="text-brand underline">
+        <ErrorState
+          message={
+            isPlatformAdmin
+              ? 'Platform admins do not sign in to a school they are not a member of. Manage this school from the platform area.'
+              : 'You do not have access to this school.'
+          }
+        />
+        <p className="mt-3 flex justify-center gap-4 text-center text-sm">
+          {isPlatformAdmin && (
+            <Link
+              to="/platform"
+              className="font-medium text-brand underline-offset-4 hover:underline"
+            >
+              Go to the platform area
+            </Link>
+          )}
+          <Link to="/schools" className="text-brand underline-offset-4 hover:underline">
             Choose another school
           </Link>
         </p>

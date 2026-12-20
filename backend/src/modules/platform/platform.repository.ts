@@ -29,7 +29,8 @@ export const findTenantById = (tx: Tx, id: string) =>
     sql`SELECT t.id, t.slug, t.name, t.status, t.plan_id, p.code AS plan_code, p.name AS plan_name,
                t.plan_overrides, t.trial_ends_at, t.suspended_at, t.suspended_reason, t.cancelled_at,
                t.created_at, t.updated_at,
-               tp.legal_name, tp.display_name, tp.gstin, tp.state_code, tp.city, tp.timezone, tp.invoice_prefix,
+               tp.legal_name, tp.display_name, tp.gstin, tp.state_code, tp.address, tp.city, tp.pincode, tp.phone, tp.email,
+               tp.timezone, tp.invoice_prefix,
                u.vehicles, u.instructors, u.active_learners,
                u.max_vehicles, u.max_instructors, u.max_active_learners
         FROM tenants t
@@ -37,6 +38,18 @@ export const findTenantById = (tx: Tx, id: string) =>
         LEFT JOIN tenant_profile tp ON tp.tenant_id = t.id
         LEFT JOIN v_tenant_usage u ON u.tenant_id = t.id
         WHERE t.id = ${id}`,
+  );
+
+/** Who owns a school: the contact the platform operator calls about the plan, a suspension or a problem. */
+export const listOwners = (tx: Tx, tenantId: string) =>
+  rows<Record<string, unknown>>(
+    tx,
+    sql`SELECT u.id, u.full_name, u.phone, u.email
+        FROM tenant_memberships m
+        JOIN membership_roles r ON r.tenant_id = m.tenant_id AND r.user_id = m.user_id AND r.role = 'owner'
+        JOIN users u ON u.id = m.user_id
+        WHERE m.tenant_id = ${tenantId} AND m.status = 'active'
+        ORDER BY m.created_at ASC`,
   );
 
 export const updateTenant = (tx: Tx, id: string, v: { name?: string; slug?: string }) =>
@@ -149,11 +162,14 @@ export const listPlatformAudit = (
 ) =>
   rows<Record<string, unknown>>(
     tx,
-    sql`SELECT id, tenant_id, actor_user_id, action, entity_type, entity_id, changes, request_id, created_at
-        FROM audit_logs
+    sql`SELECT a.id, a.tenant_id, t.name AS tenant_name, a.actor_user_id, u.full_name AS actor_name, a.action,
+               a.entity_type, a.entity_id, a.changes, a.request_id, a.created_at
+        FROM audit_logs a
+        LEFT JOIN tenants t ON t.id = a.tenant_id
+        LEFT JOIN users u ON u.id = a.actor_user_id
         WHERE 1=1
-          ${args.tenantId ? sql`AND tenant_id = ${args.tenantId}` : sql``}
-          ${args.entityType ? sql`AND entity_type = ${args.entityType}` : sql``}
-        ORDER BY created_at DESC, id DESC
+          ${args.tenantId ? sql`AND a.tenant_id = ${args.tenantId}` : sql``}
+          ${args.entityType ? sql`AND a.entity_type = ANY(string_to_array(${args.entityType}, ','))` : sql``}
+        ORDER BY a.created_at DESC, a.id DESC
         LIMIT ${args.limit + 1} OFFSET ${args.offset}`,
   );

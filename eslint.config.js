@@ -38,6 +38,7 @@ export default tseslint.config(
       'backend/src/db/schema.generated.ts',
       'backend/src/db/.drizzle-pull/**',
       'frontend/public/**',
+      'demo-video/**',
       '.github/**',
     ],
   },

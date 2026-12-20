@@ -20,9 +20,12 @@ export async function listTenants(query: {
 }
 
 export async function getTenant(id: string) {
-  const tenant = await withPlatform((tx) => repo.findTenantById(tx, id));
-  if (!tenant) throw new AppError('NOT_FOUND');
-  return tenant;
+  const found = await withPlatform(async (tx) => {
+    const tenant = await repo.findTenantById(tx, id);
+    return tenant ? { tenant, owners: await repo.listOwners(tx, id) } : null;
+  });
+  if (!found) throw new AppError('NOT_FOUND');
+  return { ...found.tenant, owners: found.owners };
 }
 
 export async function createTenant(actorId: string, input: ProvisionInput) {
